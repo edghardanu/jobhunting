@@ -51,7 +51,7 @@ function Overview({ data: { metrics, overview: o } }: { data: AdminData["ringkas
     ["Lowongan diblokir", o.blocked],
   ] as const;
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <dl className="panel grid grid-cols-2 gap-px overflow-hidden bg-border sm:grid-cols-3 lg:grid-cols-6">
         {counts.map(([label, value]) => (
           <div key={label} className="bg-surface px-4 py-3">
