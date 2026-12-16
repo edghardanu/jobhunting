@@ -99,7 +99,7 @@ function jobstreetSearchUrls() {
 async function fetchJobstreet(): Promise<RawJob[]> {
   if (!env.APIFY_API_TOKEN) throw new Error("APIFY_API_TOKEN belum diisi");
   const endpoint = new URL("https://api.apify.com/v2/acts/easyapi~jobstreet-job-scraper/run-sync-get-dataset-items");
-  endpoint.searchParams.set("timeout", "120");
+  endpoint.searchParams.set("timeout", "45");
   endpoint.searchParams.set("maxItems", "100");
   endpoint.searchParams.set("maxTotalChargeUsd", "1");
   const response = await fetch(endpoint, {
@@ -110,7 +110,7 @@ async function fetchJobstreet(): Promise<RawJob[]> {
     },
     body: JSON.stringify({ jobSearchUrls: jobstreetSearchUrls(), maxItems: 100, scrapeJobDescription: false }),
     redirect: "error",
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(50_000),
   });
   if (!response.ok) throw new Error(`Apify JobStreet menjawab ${response.status}`);
   const jobs = jobstreetSchema.parse(await response.json());

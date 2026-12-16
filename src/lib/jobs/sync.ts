@@ -7,6 +7,7 @@ import { enqueue } from "../queue/queue";
 import { normalizeJob, type NormalizedJob } from "./normalize";
 import { fetchFromSource, type SearchQuery, type Trigger } from "./sources";
 import type { RawJob } from "./types";
+import { MINUTE } from "../time";
 
 type Source = typeof schema.jobSources.$inferSelect;
 
@@ -136,11 +137,18 @@ export async function syncSource(sourceId: string) {
 export async function refreshForUser(userId: string, trigger: Trigger) {
   const prefs = await db.query.preferences.findFirst({ where: eq(schema.preferences.userId, userId) });
   const sources = await db.query.jobSources.findMany({
-    where: and(eq(schema.jobSources.isEnabled, true), inArray(schema.jobSources.type, ["himalayas", "jooble", "careerjet"])),
+    where: and(eq(schema.jobSources.isEnabled, true), inArray(schema.jobSources.type, ["himalayas", "jooble", "jobstreet", "careerjet"])),
   });
   if (!prefs) return 0;
   let total = 0;
   for (const source of sources) {
+    if (
+      source.type === "jobstreet" &&
+      source.lastSyncAt &&
+      Date.now() - source.lastSyncAt.getTime() < source.syncIntervalMinutes * MINUTE
+    ) {
+      continue;
+    }
     try {
       // Kuota Jooble dan Careerjet dihitung per pencarian. Himalayas hanya mencari per posisi.
       const queries = queriesFor(prefs);
