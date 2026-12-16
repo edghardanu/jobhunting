@@ -32,6 +32,7 @@ const TYPE_LABEL = {
   himalayas: "API Himalayas",
   jobicy: "API Jobicy",
   jooble: "API Jooble",
+  jobstreet: "Apify JobStreet",
   careerjet: "API Careerjet",
   feed: "Feed perusahaan",
   manual: "Input admin",
@@ -88,7 +89,16 @@ function Overview({ data: { metrics, overview: o } }: { data: AdminData["ringkas
 }
 
 function Sources({ data: rows }: { data: AdminData["sumber"] }) {
-  const missingKey = (type: string) => (type === "jooble" && !env.JOOBLE_API_KEY ? "JOOBLE_API_KEY belum diisi" : type === "careerjet" && !env.CAREERJET_API_KEY ? "CAREERJET_API_KEY belum diisi" : null);
+  const missingKey = (type: string) =>
+    type === "jooble" && !env.JOOBLE_API_KEY
+      ? "JOOBLE_API_KEY belum diisi"
+      : type === "jobstreet" && !env.APIFY_API_TOKEN
+        ? "APIFY_API_TOKEN belum diisi"
+        : type === "jobstreet" && !env.JOBSTREET_SEARCH_URLS
+          ? "JOBSTREET_SEARCH_URLS belum diisi"
+          : type === "careerjet" && !env.CAREERJET_API_KEY
+            ? "CAREERJET_API_KEY belum diisi"
+            : null;
   return (
     <>
       <div className="mb-4 flex justify-end">

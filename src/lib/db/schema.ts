@@ -229,7 +229,7 @@ export const jobSources = sqliteTable(
     id: text("id").primaryKey(),
     name: text("name").notNull(),
     type: text("type", {
-      enum: ["himalayas", "jobicy", "jooble", "careerjet", "feed", "manual", "tautan_pengguna", "kemitraan"],
+      enum: ["himalayas", "jobicy", "jooble", "jobstreet", "careerjet", "feed", "manual", "tautan_pengguna", "kemitraan"],
     }).notNull(),
     /** Catatan izin: nomor perjanjian, tautan ketentuan, atau bukti persetujuan. */
     permissionRef: text("permission_ref"),

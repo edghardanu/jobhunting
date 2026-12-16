@@ -37,6 +37,8 @@ const schema = z.object({
   AI_DAILY_LIMIT: z.coerce.number().default(40),
   VOYAGE_API_KEY: optional,
   JOOBLE_API_KEY: optional,
+  APIFY_API_TOKEN: optional,
+  JOBSTREET_SEARCH_URLS: optional,
   CAREERJET_API_KEY: optional,
   SENTRY_DSN: optional,
 });

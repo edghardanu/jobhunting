@@ -33,4 +33,5 @@ export const SOURCE_SITES: Record<string, string> = {
   Himalayas: "https://himalayas.app",
   Jobicy: "https://jobicy.com",
   Jooble: "https://id.jooble.org",
+  JobStreet: "https://id.jobstreet.com",
 };

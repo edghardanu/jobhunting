@@ -58,6 +58,91 @@ async function fetchJooble({ queries }: FetchContext): Promise<RawJob[]> {
   return jobs;
 }
 
+// --- JobStreet via Apify -------------------------------------------------------
+
+const jobstreetSchema = z.array(
+  z.object({
+    jobId: z.union([z.string(), z.number()]).transform(String),
+    title: z.string(),
+    company: z.object({ name: z.string().nullish() }).nullish(),
+    location: z.string().nullish(),
+    salary: z.string().nullish(),
+    workArrangement: z.string().nullish(),
+    description: z.string().nullish(),
+    jobDescriptionHtml: z.string().nullish(),
+    postDate: z.string().nullish(),
+    expiryDate: z.string().nullish(),
+    jobUrl: z.string().nullish(),
+    url: z.string().nullish(),
+  }),
+);
+
+function jobstreetSearchUrls() {
+  const raw = env.JOBSTREET_SEARCH_URLS;
+  if (!raw) throw new Error("JOBSTREET_SEARCH_URLS belum diisi");
+  const urls = raw
+    .split(/[,\r\n]/)
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((value) => {
+      const url = new URL(value);
+      if (url.protocol !== "https:" || url.hostname !== "id.jobstreet.com" || !/^\/id\/jobs(?:\/|$)/.test(url.pathname)) {
+        throw new Error("URL pencarian JobStreet harus memakai https://id.jobstreet.com/id/jobs");
+      }
+      return url.toString();
+    });
+  if (!urls.length) throw new Error("JOBSTREET_SEARCH_URLS belum diisi");
+  if (urls.length > 5) throw new Error("Maksimal 5 URL pencarian JobStreet per sinkronisasi");
+  return urls;
+}
+
+async function fetchJobstreet(): Promise<RawJob[]> {
+  if (!env.APIFY_API_TOKEN) throw new Error("APIFY_API_TOKEN belum diisi");
+  const endpoint = new URL("https://api.apify.com/v2/acts/easyapi~jobstreet-job-scraper/run-sync-get-dataset-items");
+  endpoint.searchParams.set("timeout", "120");
+  endpoint.searchParams.set("maxItems", "100");
+  endpoint.searchParams.set("maxTotalChargeUsd", "1");
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.APIFY_API_TOKEN}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ jobSearchUrls: jobstreetSearchUrls(), maxItems: 100, scrapeJobDescription: false }),
+    redirect: "error",
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!response.ok) throw new Error(`Apify JobStreet menjawab ${response.status}`);
+  const jobs = jobstreetSchema.parse(await response.json());
+  return jobs.map((job) => {
+    const directUrl = [job.jobUrl, job.url].find((candidate) => {
+      if (!candidate || !URL.canParse(candidate)) return false;
+      const url = new URL(candidate);
+      return url.protocol === "https:" && url.hostname === "id.jobstreet.com";
+    });
+    const arrangement = job.workArrangement ?? "";
+    return {
+      externalId: job.jobId,
+      title: job.title,
+      company: job.company?.name || "Perusahaan tidak disebutkan",
+      location: job.location ?? "",
+      workMode: /\bhybrid\b/i.test(arrangement)
+        ? "hybrid"
+        : /\bremote\b|\bwork from home\b/i.test(arrangement)
+          ? "remote"
+          : /\bon[- ]?site\b|\boffice\b/i.test(arrangement)
+            ? "onsite"
+            : null,
+      description: job.description ?? job.jobDescriptionHtml ?? "",
+      salaryText: job.salary ?? "",
+      url: directUrl ?? `https://id.jobstreet.com/id/job/${encodeURIComponent(job.jobId)}`,
+      postedAt: job.postDate ? new Date(job.postDate) : null,
+      expiresAt: job.expiryDate ? new Date(job.expiryDate) : null,
+      applyOnSite: true,
+    };
+  });
+}
+
 // --- Careerjet -----------------------------------------------------------------
 
 const careerjetSchema = z.object({
@@ -213,7 +298,7 @@ async function fetchFeed(source: Source): Promise<RawJob[]> {
   }));
 }
 
-/** Sumber yang bisa ditarik. Glints, JobStreet, dan Dealls tidak punya pengambil: tidak ada scraping. */
+/** Sumber yang bisa ditarik. Glints dan Dealls masih menunggu kemitraan. */
 export async function fetchFromSource(source: Source, context: FetchContext): Promise<RawJob[]> {
   switch (source.type) {
     case "himalayas":
@@ -222,6 +307,8 @@ export async function fetchFromSource(source: Source, context: FetchContext): Pr
       return fetchJobicy();
     case "jooble":
       return fetchJooble(context);
+    case "jobstreet":
+      return fetchJobstreet();
     case "careerjet":
       return fetchCareerjet(context);
     case "feed":
@@ -232,5 +319,5 @@ export async function fetchFromSource(source: Source, context: FetchContext): Pr
 }
 
 /** Sumber yang ditarik berkala. Careerjet hanya dipicu pengguna. */
-export const SCHEDULED_TYPES = ["himalayas", "jobicy", "jooble", "feed"] as const satisfies Source["type"][];
+export const SCHEDULED_TYPES = ["himalayas", "jobicy", "jooble", "jobstreet", "feed"] as const satisfies Source["type"][];
 export const isScheduled = (type: Source["type"]) => (SCHEDULED_TYPES as readonly string[]).includes(type);

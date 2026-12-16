@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         <li>Penyedia email, penyimpanan berkas, dan database memproses data atas perintah kami.</li>
         <li>Telegram menerima ringkasan kabar, tanpa berkas CV dan tanpa nomor identitas.</li>
         <li>
-          Penyedia data lowongan Himalayas dan Jooble menerima posisi dan kota yang dicari. Nama, kontak, CV, dan alamat IP Anda tidak ikut dikirim.
+          Penyedia data lowongan Himalayas dan Jooble menerima posisi dan kota yang dicari. Actor komunitas Apify menerima URL pencarian JobStreet yang dikonfigurasi admin untuk mengambil lowongan. Nama, kontak, CV, dan alamat IP Anda tidak ikut dikirim ke penyedia tersebut.
         </li>
       </ul>
       <h2>Keamanan</h2>

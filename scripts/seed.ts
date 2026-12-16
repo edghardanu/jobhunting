@@ -50,6 +50,14 @@ const SOURCES: NewSource[] = [
     isEnabled: Boolean(env.JOOBLE_API_KEY),
   },
   {
+    id: "jobstreet",
+    name: "JobStreet",
+    type: "jobstreet",
+    permissionRef: "Pemilik aplikasi mengonfirmasi izin penggunaan dan penyimpanan data; actor komunitas Apify: https://apify.com/easyapi/jobstreet-job-scraper",
+    isEnabled: false,
+    syncIntervalMinutes: 360,
+  },
+  {
     id: "careerjet",
     name: "Careerjet",
     type: "careerjet",
@@ -58,7 +66,7 @@ const SOURCES: NewSource[] = [
     isEnabled: false,
   },
   // Belum ada perjanjian, jadi tetap nonaktif dan tidak pernah ditarik.
-  ...["Glints", "JobStreet", "Dealls"].map((name) => ({
+  ...["Glints", "Dealls"].map((name) => ({
     id: name.toLowerCase(),
     name,
     type: "kemitraan" as const,
@@ -76,6 +84,12 @@ async function main() {
   for (const source of SOURCES) {
     const current = await db.query.jobSources.findFirst({ where: eq(schema.jobSources.id, source.id) });
     if (!current) await db.insert(schema.jobSources).values(source);
+    else if (source.id === "jobstreet" && current.type === "kemitraan") {
+      await db
+        .update(schema.jobSources)
+        .set({ type: "jobstreet", permissionRef: source.permissionRef, isEnabled: false, syncIntervalMinutes: 360 })
+        .where(eq(schema.jobSources.id, source.id));
+    }
     // Kunci API yang baru diisi mengaktifkan sumber yang belum pernah diberi izin.
     else if (source.isEnabled && !current.isEnabled && !current.permissionRef) {
       await db.update(schema.jobSources).set({ permissionRef: source.permissionRef, isEnabled: true }).where(eq(schema.jobSources.id, source.id));

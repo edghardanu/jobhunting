@@ -163,7 +163,7 @@ export async function removeExpiredJobs(now: Date) {
     .from(j)
     .innerJoin(schema.jobSources, eq(schema.jobSources.id, j.sourceId))
     .leftJoin(schema.applications, eq(schema.applications.jobId, j.id))
-    .where(and(inArray(schema.jobSources.type, ["himalayas", "jobicy", "jooble"]), lte(j.expiresAt, now), isNull(schema.applications.id)))
+    .where(and(inArray(schema.jobSources.type, ["himalayas", "jobicy", "jooble", "jobstreet"]), lte(j.expiresAt, now), isNull(schema.applications.id)))
     .limit(500);
   if (!rows.length) return;
   const ids = rows.map((r) => r.id);
