@@ -11,8 +11,14 @@ export function RefreshJobsButton() {
       variant="secondary"
       busy={busy("perbarui")}
       onClick={() =>
-        run("perbarui", () => api<{ recommended: number }>("/api/jobs/refresh", "POST"), {
-          success: (r) => (r.recommended ? `${r.recommended} lowongan cocok dengan preferensi Anda.` : "Belum ada lowongan baru yang cocok."),
+        run("perbarui", () => api<{ found: number; recommended: number; failedSources: string[] }>("/api/jobs/refresh", "POST"), {
+          success: (r) => {
+            const result = `${r.found} lowongan diambil; ${r.recommended} cocok dengan preferensi Anda.`;
+            if (r.failedSources.length) return `${result} Sumber gagal: ${r.failedSources.join(", ")}. Periksa Admin → Galat.`;
+            if (!r.found) return `${result} Periksa Admin → Sumber data untuk memastikan sumber aktif dan sudah dikonfigurasi.`;
+            if (!r.recommended) return `${result} Coba ubah lokasi atau preferensi gaji.`;
+            return result;
+          },
         })
       }
     >

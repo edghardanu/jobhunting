@@ -139,8 +139,9 @@ export async function refreshForUser(userId: string, trigger: Trigger) {
   const sources = await db.query.jobSources.findMany({
     where: and(eq(schema.jobSources.isEnabled, true), inArray(schema.jobSources.type, ["himalayas", "jooble", "jobstreet", "careerjet"])),
   });
-  if (!prefs) return 0;
-  let total = 0;
+  if (!prefs) return { found: 0, failedSources: [] as string[] };
+  let found = 0;
+  const failedSources: string[] = [];
   for (const source of sources) {
     if (
       source.type === "jobstreet" &&
@@ -152,12 +153,13 @@ export async function refreshForUser(userId: string, trigger: Trigger) {
     try {
       // Kuota Jooble dan Careerjet dihitung per pencarian. Himalayas hanya mencari per posisi.
       const queries = queriesFor(prefs);
-      total += await runSource(source, source.type === "himalayas" ? queries : queries.slice(0, 3), trigger);
+      found += await runSource(source, source.type === "himalayas" ? queries : queries.slice(0, 3), trigger);
     } catch (error) {
+      failedSources.push(source.name);
       await reportError("sumber.perbarui", error, source.name);
     }
   }
-  return total;
+  return { found, failedSources };
 }
 
 /** Lowongan berubah: semua pengguna dicocokkan ulang secara bertahap. */

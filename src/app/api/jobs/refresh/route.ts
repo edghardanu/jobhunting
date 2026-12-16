@@ -13,6 +13,6 @@ export const POST = userRoute({ perMinute: 3 }, async ({ req, user }) => {
     throw new AppError(429, "terlalu_sering", "Lowongan baru saja diperbarui. Coba lagi dalam satu jam.");
   }
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "127.0.0.1";
-  const found = await refreshForUser(user.id, { ip, userAgent: req.headers.get("user-agent") ?? "" });
-  return { found, recommended: await matchUser(user.id) };
+  const result = await refreshForUser(user.id, { ip, userAgent: req.headers.get("user-agent") ?? "" });
+  return { ...result, recommended: await matchUser(user.id) };
 });
