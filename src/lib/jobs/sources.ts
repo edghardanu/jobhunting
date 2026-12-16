@@ -31,16 +31,25 @@ const joobleSchema = z.object({
   ),
 });
 
+async function responseError(provider: string, response: Response, secret?: string) {
+  const body = (await response.text()).trim().replace(/\s+/g, " ");
+  const safeBody = secret ? body.replaceAll(secret, "[redacted]") : body;
+  return new Error(`${provider} menjawab ${response.status}${safeBody ? `: ${safeBody.slice(0, 300)}` : ""}`);
+}
+
 async function fetchJooble({ queries }: FetchContext): Promise<RawJob[]> {
   if (!env.JOOBLE_API_KEY) throw new Error("JOOBLE_API_KEY belum diisi");
   const jobs: RawJob[] = [];
   for (const query of queries) {
-    // Kunci API berlaku per negara: Indonesia memakai id.jooble.org.
-    const body = await getJson(joobleSchema, `https://id.jooble.org/api/${env.JOOBLE_API_KEY}`, {
+    const response = await fetch(`https://jooble.org/api/${env.JOOBLE_API_KEY}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(query),
+      redirect: "error",
+      signal: AbortSignal.timeout(20_000),
     });
+    if (!response.ok) throw await responseError("Jooble API", response, env.JOOBLE_API_KEY);
+    const body = joobleSchema.parse(await response.json());
     for (const job of body.jobs) {
       jobs.push({
         externalId: job.id,
@@ -98,7 +107,7 @@ function jobstreetSearchUrls() {
 
 async function fetchJobstreet(): Promise<RawJob[]> {
   if (!env.APIFY_API_TOKEN) throw new Error("APIFY_API_TOKEN belum diisi");
-  const endpoint = new URL("https://api.apify.com/v2/acts/easyapi~jobstreet-job-scraper/run-sync-get-dataset-items");
+  const endpoint = new URL("https://api.apify.com/v2/actors/easyapi~jobstreet-job-scraper/run-sync-get-dataset-items");
   endpoint.searchParams.set("timeout", "45");
   endpoint.searchParams.set("maxItems", "100");
   endpoint.searchParams.set("maxTotalChargeUsd", "1");
@@ -112,7 +121,7 @@ async function fetchJobstreet(): Promise<RawJob[]> {
     redirect: "error",
     signal: AbortSignal.timeout(50_000),
   });
-  if (!response.ok) throw new Error(`Apify JobStreet menjawab ${response.status}`);
+  if (!response.ok) throw await responseError("Apify JobStreet", response, env.APIFY_API_TOKEN);
   const jobs = jobstreetSchema.parse(await response.json());
   return jobs.map((job) => {
     const directUrl = [job.jobUrl, job.url].find((candidate) => {
