@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { schema } from "../db/client";
 import { env } from "../env";
+import { NonRetryableSourceError } from "./source-error";
 import { fetchHimalayas, fetchJobicy } from "./remote";
 import { getJson } from "./request";
 import type { RawJob } from "./types";
@@ -37,6 +38,14 @@ async function responseError(provider: string, response: Response, secret?: stri
   return new Error(`${provider} menjawab ${response.status}${safeBody ? `: ${safeBody.slice(0, 300)}` : ""}`);
 }
 
+async function throwProviderError(provider: string, response: Response, secret?: string): Promise<never> {
+  const error = await responseError(provider, response, secret);
+  if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+    throw new NonRetryableSourceError(error.message);
+  }
+  throw error;
+}
+
 async function fetchJooble({ queries }: FetchContext): Promise<RawJob[]> {
   if (!env.JOOBLE_API_KEY) throw new Error("JOOBLE_API_KEY belum diisi");
   const jobs: RawJob[] = [];
@@ -48,7 +57,7 @@ async function fetchJooble({ queries }: FetchContext): Promise<RawJob[]> {
       redirect: "error",
       signal: AbortSignal.timeout(20_000),
     });
-    if (!response.ok) throw await responseError("Jooble API", response, env.JOOBLE_API_KEY);
+    if (!response.ok) await throwProviderError("Jooble API", response, env.JOOBLE_API_KEY);
     const body = joobleSchema.parse(await response.json());
     for (const job of body.jobs) {
       jobs.push({
@@ -121,7 +130,7 @@ async function fetchJobstreet(): Promise<RawJob[]> {
     redirect: "error",
     signal: AbortSignal.timeout(50_000),
   });
-  if (!response.ok) throw await responseError("Apify JobStreet", response, env.APIFY_API_TOKEN);
+  if (!response.ok) await throwProviderError("Apify JobStreet", response, env.APIFY_API_TOKEN);
   const jobs = jobstreetSchema.parse(await response.json());
   return jobs.map((job) => {
     const directUrl = [job.jobUrl, job.url].find((candidate) => {

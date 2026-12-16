@@ -5,6 +5,7 @@ import type { Tx } from "../db/tx";
 import { createId } from "../ids";
 import { log, reportError } from "../log";
 import { MINUTE } from "../time";
+import { NonRetryableSourceError } from "../jobs/source-error";
 
 export type JobPayloads = {
   baca_cv: { resumeId: string };
@@ -110,7 +111,7 @@ export async function runQueue({ maxJobs = 50, budgetMs = 45_000 } = {}) {
         continue;
       }
       const message = error instanceof Error ? error.message : String(error);
-      const isLast = job.attempts >= job.maxAttempts;
+      const isLast = error instanceof NonRetryableSourceError || job.attempts >= job.maxAttempts;
       await db
         .update(t)
         .set({
