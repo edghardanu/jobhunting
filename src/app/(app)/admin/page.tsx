@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AdminJobButton } from "@/components/admin/admin-job-form";
+import { AdminLive } from "@/components/admin/admin-live";
 import { JobModeration, RetryQueueButton } from "@/components/admin/row-actions";
 import { AddFeedButton, SourceControls } from "@/components/admin/source-controls";
 import { Page, PageHeader } from "@/components/layout/page";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { Table, Td, Th } from "@/components/ui/table";
-import { getMetrics, getOverview, listAdminJobs, listErrors, listModeration, listQueue, listSources } from "@/lib/admin";
+import { adminData, isAdminTab, versionOf, type AdminData, type AdminTab } from "@/lib/admin";
 import { requireAdmin } from "@/lib/auth/session";
 import { labelOf, REPORT_REASONS } from "@/lib/constants/options";
 import { env } from "@/lib/env";
@@ -18,15 +19,14 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Admin" };
 
-const TABS = [
+const TABS: [AdminTab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["sumber", "Sumber data"],
   ["lowongan", "Lowongan"],
   ["moderasi", "Moderasi"],
   ["antrean", "Antrean"],
   ["galat", "Galat"],
-] as const;
-type Tab = (typeof TABS)[number][0];
+];
 
 const TYPE_LABEL = {
   himalayas: "API Himalayas",
@@ -41,8 +41,7 @@ const TYPE_LABEL = {
 
 const Empty = ({ children }: { children: string }) => <p className="panel p-6">{children}</p>;
 
-async function Overview() {
-  const [metrics, o] = await Promise.all([getMetrics(), getOverview()]);
+function Overview({ data: { metrics, overview: o } }: { data: AdminData["ringkasan"] }) {
   const counts = [
     ["Pengguna", o.users],
     ["Lowongan aktif", o.jobs],
@@ -88,8 +87,7 @@ async function Overview() {
   );
 }
 
-async function Sources() {
-  const rows = await listSources();
+function Sources({ data: rows }: { data: AdminData["sumber"] }) {
   const missingKey = (type: string) => (type === "jooble" && !env.JOOBLE_API_KEY ? "JOOBLE_API_KEY belum diisi" : type === "careerjet" && !env.CAREERJET_API_KEY ? "CAREERJET_API_KEY belum diisi" : null);
   return (
     <>
@@ -132,8 +130,7 @@ async function Sources() {
   );
 }
 
-async function Jobs() {
-  const rows = await listAdminJobs();
+function Jobs({ data: rows }: { data: AdminData["lowongan"] }) {
   const now = new Date();
   return (
     <>
@@ -176,8 +173,7 @@ async function Jobs() {
   );
 }
 
-async function Moderation() {
-  const rows = await listModeration();
+function Moderation({ data: rows }: { data: AdminData["moderasi"] }) {
   if (!rows.length) return <Empty>Tidak ada lowongan yang perlu ditinjau.</Empty>;
   return (
     <Table label="Moderasi lowongan">
@@ -232,8 +228,7 @@ async function Moderation() {
   );
 }
 
-async function Queue() {
-  const rows = await listQueue();
+function Queue({ data: rows }: { data: AdminData["antrean"] }) {
   if (!rows.length) return <Empty>Antrean kosong. Semua pekerjaan sudah selesai.</Empty>;
   const label = { antre: "Menunggu", berjalan: "Berjalan", gagal: "Gagal", selesai: "Selesai" };
   return (
@@ -266,8 +261,7 @@ async function Queue() {
   );
 }
 
-async function Errors() {
-  const rows = await listErrors();
+function Errors({ data: rows }: { data: AdminData["galat"] }) {
   if (!rows.length) return <Empty>Belum ada galat tercatat.</Empty>;
   return (
     <Table label="Galat terbaru">
@@ -294,7 +288,7 @@ async function Errors() {
   );
 }
 
-const CONTENT: Record<Tab, () => Promise<React.ReactNode>> = {
+const CONTENT: { [T in AdminTab]: React.ComponentType<{ data: AdminData[T] }> } = {
   ringkasan: Overview,
   sumber: Sources,
   lowongan: Jobs,
@@ -306,18 +300,20 @@ const CONTENT: Record<Tab, () => Promise<React.ReactNode>> = {
 async function Admin({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
   await requireAdmin();
   const { tab: requested } = await searchParams;
-  const tab: Tab = TABS.find(([id]) => id === requested)?.[0] ?? "ringkasan";
-  const Content = CONTENT[tab];
+  const tab = isAdminTab(requested) ? requested : "ringkasan";
+  const data = await adminData[tab]();
+  const Content = CONTENT[tab] as React.ComponentType<{ data: typeof data }>;
   return (
     <>
-      <nav aria-label="Bagian admin" className="mb-6 overflow-x-auto border-b">
+      <PageHeader title="Admin" actions={<AdminLive tab={tab} version={versionOf(data)} loadedAt={new Date().getTime()} />} />
+      <nav aria-label="Bagian admin" className="mb-6 overflow-x-auto overflow-y-hidden border-b">
         <ul className="flex min-w-max gap-1">
           {TABS.map(([id, label]) => (
             <li key={id}>
               <Link
                 href={`/admin?tab=${id}`}
                 aria-current={id === tab ? "page" : undefined}
-                className={cn("-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-note font-semibold -outline-offset-2", id === tab ? "border-primary text-primary" : "border-transparent text-muted hover:text-text")}
+                className={cn("flex min-h-11 items-center border-b-2 px-3 text-note font-semibold -outline-offset-2", id === tab ? "border-primary text-primary" : "border-transparent text-muted hover:text-text")}
               >
                 {label}
               </Link>
@@ -325,7 +321,7 @@ async function Admin({ searchParams }: { searchParams: Promise<{ tab?: string | 
           ))}
         </ul>
       </nav>
-      <Content />
+      <Content data={data} />
     </>
   );
 }
@@ -333,13 +329,15 @@ async function Admin({ searchParams }: { searchParams: Promise<{ tab?: string | 
 export default function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <Page>
-      <PageHeader title="Admin" />
       <Suspense
         fallback={
-          <Loading className="grid gap-6">
-            <Skeleton className="h-11 w-full max-w-lg" />
-            <Skeleton className="h-72 rounded-panel" />
-          </Loading>
+          <>
+            <PageHeader title="Admin" />
+            <Loading className="grid gap-6">
+              <Skeleton className="h-11 w-full max-w-lg" />
+              <Skeleton className="h-72 rounded-panel" />
+            </Loading>
+          </>
         }
       >
         <Admin searchParams={searchParams} />

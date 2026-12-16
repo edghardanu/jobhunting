@@ -28,6 +28,9 @@ export function formatDateTime(date: Date | number, timeZone = DEFAULT_TIMEZONE)
   return `${p.day} ${p.month}, ${p.time}`;
 }
 
+/** 09.02.45 */
+export const formatClock = (date: Date | number, timeZone = DEFAULT_TIMEZONE) => new Date(date).toLocaleTimeString("id-ID", { timeZone, hourCycle: "h23" });
+
 export function formatRelative(date: Date | number, now: Date | number, timeZone = DEFAULT_TIMEZONE) {
   const diff = Number(now) - Number(new Date(date));
   const minutes = Math.floor(diff / 60_000);

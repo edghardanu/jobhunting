@@ -1,6 +1,7 @@
 import "server-only";
-import { and, count, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db, schema } from "./db/client";
+import { sha256 } from "./ids";
 import { DAY } from "./time";
 
 const percent = (part: number, total: number) => (total ? Math.round((part / total) * 100) : null);
@@ -51,9 +52,10 @@ export async function getMetrics() {
 
 export async function getOverview() {
   const now = new Date();
+  const enabled = db.select({ id: schema.jobSources.id }).from(schema.jobSources).where(eq(schema.jobSources.isEnabled, true));
   const [[users], [jobs], [sentToday], [failedJobs], [reports], [blocked]] = await Promise.all([
     db.select({ n: count() }).from(schema.users),
-    db.select({ n: count() }).from(schema.jobs).where(and(gt(schema.jobs.expiresAt, now), isNull(schema.jobs.closedAt), sql`${schema.jobs.moderation} <> 'diblokir'`)),
+    db.select({ n: count() }).from(schema.jobs).where(and(gt(schema.jobs.expiresAt, now), isNull(schema.jobs.closedAt), ne(schema.jobs.moderation, "diblokir"), inArray(schema.jobs.sourceId, enabled))),
     db.select({ n: count() }).from(schema.applications).where(gt(schema.applications.sentAt, new Date(now.getTime() - DAY))),
     db.select({ n: count() }).from(schema.queueJobs).where(eq(schema.queueJobs.state, "gagal")),
     db.select({ n: count() }).from(schema.jobReports).where(isNull(schema.jobReports.resolvedAt)),
@@ -90,11 +92,14 @@ export const listQueue = () =>
 
 export const listErrors = () => db.query.errorLogs.findMany({ orderBy: desc(schema.errorLogs.createdAt), limit: 100 });
 
+/** Vektor tidak ditampilkan, jadi tidak ikut diambil. */
+const jobColumns = { ...getTableColumns(schema.jobs), embedding: sql<null>`null` };
+
 /** Lowongan yang diblokir otomatis atau dilaporkan dan belum ditinjau. */
 export async function listModeration() {
   const open = db.select({ id: schema.jobReports.jobId }).from(schema.jobReports).where(isNull(schema.jobReports.resolvedAt));
   const jobs = await db
-    .select({ job: schema.jobs, sourceName: schema.jobSources.name })
+    .select({ job: jobColumns, sourceName: schema.jobSources.name })
     .from(schema.jobs)
     .innerJoin(schema.jobSources, eq(schema.jobSources.id, schema.jobs.sourceId))
     .where(and(isNull(schema.jobs.ownerUserId), or(eq(schema.jobs.moderation, "diblokir"), inArray(schema.jobs.id, open))))
@@ -109,9 +114,27 @@ export async function listModeration() {
 
 export const listAdminJobs = () =>
   db
-    .select({ job: schema.jobs, applications: sql<number>`(select count(*) from applications a where a.job_id = ${schema.jobs.id})` })
+    .select({ job: jobColumns, applications: sql<number>`(select count(*) from applications a where a.job_id = ${schema.jobs.id})` })
     .from(schema.jobs)
     .innerJoin(schema.jobSources, eq(schema.jobSources.id, schema.jobs.sourceId))
     .where(eq(schema.jobSources.type, "manual"))
     .orderBy(desc(schema.jobs.createdAt))
     .limit(100);
+
+/** Data tiap tab. Dipakai halaman dan pemeriksa perubahan, jadi keduanya selalu melihat hal yang sama. */
+export const adminData = {
+  ringkasan: async () => {
+    const [metrics, overview] = await Promise.all([getMetrics(), getOverview()]);
+    return { metrics, overview };
+  },
+  sumber: async () => listSources(),
+  lowongan: async () => listAdminJobs(),
+  moderasi: listModeration,
+  antrean: async () => listQueue(),
+  galat: async () => listErrors(),
+};
+export type AdminTab = keyof typeof adminData;
+export type AdminData = { [T in AdminTab]: Awaited<ReturnType<(typeof adminData)[T]>> };
+
+export const isAdminTab = (tab: unknown): tab is AdminTab => typeof tab === "string" && Object.hasOwn(adminData, tab);
+export const versionOf = (data: unknown) => sha256(JSON.stringify(data));
