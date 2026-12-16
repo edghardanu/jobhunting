@@ -148,7 +148,7 @@ function Jobs({ data: rows }: { data: AdminData["lowongan"] }) {
         <AdminJobButton />
       </div>
       {rows.length ? (
-        <Table label="Lowongan input admin">
+        <Table label="Lowongan dari semua sumber">
           <thead>
             <tr>
               <Th>Lowongan</Th>
@@ -159,13 +159,14 @@ function Jobs({ data: rows }: { data: AdminData["lowongan"] }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ job, applications }) => {
+            {rows.map(({ job, sourceName, applications }) => {
               const closed = Boolean(job.closedAt) || job.expiresAt <= now;
               return (
                 <tr key={job.id}>
                   <Td>
                     <span className="font-semibold">{job.title}</span>
                     <span className="block text-muted">{job.company}</span>
+                    <span className="block text-tiny text-muted">{sourceName}</span>
                   </Td>
                   <Td className="break-all">{job.applyMethod === "email" ? job.applyTarget : "Situs asal"}</Td>
                   <Td className="tabular text-right">{applications}</Td>
@@ -177,7 +178,7 @@ function Jobs({ data: rows }: { data: AdminData["lowongan"] }) {
           </tbody>
         </Table>
       ) : (
-        <Empty>Belum ada lowongan yang dimasukkan admin.</Empty>
+        <Empty>Belum ada lowongan dari sumber aktif. Aktifkan dan tarik sumber data di tab Sumber data.</Empty>
       )}
     </>
   );

@@ -95,6 +95,9 @@ async function main() {
       await db.update(schema.jobSources).set({ permissionRef: source.permissionRef, isEnabled: true }).where(eq(schema.jobSources.id, source.id));
     }
   }
+  if (!localMode) {
+    await db.update(schema.jobSources).set({ isEnabled: false }).where(eq(schema.jobSources.id, "contoh"));
+  }
   console.log(`Sumber lowongan siap: ${SOURCES.filter((s) => s.isEnabled).map((s) => s.name).join(", ")}`);
 
   if (wantsDemo) {

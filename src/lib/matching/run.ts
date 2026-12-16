@@ -88,7 +88,10 @@ async function shortlist(c: Candidate, now: Date) {
   const years = effectiveExperienceYears(c.minExperience, c.cvExperienceYears);
   const levels = EDUCATION_OPTIONS.filter((e) => e.rank <= educationRank(c.minEducation)).map((e) => e.id);
   const vector = JSON.stringify(c.embedding!.vector);
-  const enabled = db.select({ id: schema.jobSources.id }).from(schema.jobSources).where(eq(schema.jobSources.isEnabled, true));
+  const enabled = db
+    .select({ id: schema.jobSources.id })
+    .from(schema.jobSources)
+    .where(and(eq(schema.jobSources.isEnabled, true), ne(schema.jobSources.id, "contoh")));
   return db
     .select()
     .from(j)

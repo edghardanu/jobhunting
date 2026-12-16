@@ -52,7 +52,10 @@ export async function getMetrics() {
 
 export async function getOverview() {
   const now = new Date();
-  const enabled = db.select({ id: schema.jobSources.id }).from(schema.jobSources).where(eq(schema.jobSources.isEnabled, true));
+  const enabled = db
+    .select({ id: schema.jobSources.id })
+    .from(schema.jobSources)
+    .where(and(eq(schema.jobSources.isEnabled, true), ne(schema.jobSources.id, "contoh")));
   const [[users], [jobs], [sentToday], [failedJobs], [reports], [blocked]] = await Promise.all([
     db.select({ n: count() }).from(schema.users),
     db.select({ n: count() }).from(schema.jobs).where(and(gt(schema.jobs.expiresAt, now), isNull(schema.jobs.closedAt), ne(schema.jobs.moderation, "diblokir"), inArray(schema.jobs.sourceId, enabled))),
@@ -80,6 +83,7 @@ export const listSources = () =>
         ne(schema.jobs.moderation, "diblokir"),
       ),
     )
+    .where(ne(schema.jobSources.id, "contoh"))
     .groupBy(schema.jobSources.id)
     .orderBy(desc(schema.jobSources.isEnabled), schema.jobSources.name);
 
@@ -114,10 +118,14 @@ export async function listModeration() {
 
 export const listAdminJobs = () =>
   db
-    .select({ job: jobColumns, applications: sql<number>`(select count(*) from applications a where a.job_id = ${schema.jobs.id})` })
+    .select({
+      job: jobColumns,
+      sourceName: schema.jobSources.name,
+      applications: sql<number>`(select count(*) from applications a where a.job_id = ${schema.jobs.id})`,
+    })
     .from(schema.jobs)
     .innerJoin(schema.jobSources, eq(schema.jobSources.id, schema.jobs.sourceId))
-    .where(eq(schema.jobSources.type, "manual"))
+    .where(and(isNull(schema.jobs.ownerUserId), ne(schema.jobSources.id, "contoh")))
     .orderBy(desc(schema.jobs.createdAt))
     .limit(100);
 
