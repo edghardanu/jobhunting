@@ -53,6 +53,19 @@ describe("keahlian yang diminta", () => {
   it("tetap mengenalinya bila memang syarat", () => {
     expect(detectJobSkills("HR Generalist", "Menangani rekrutmen dan payroll.")).toEqual(expect.arrayContaining(["Rekrutmen", "Payroll"]));
   });
+  it.each([
+    "Provide accurate reports and manage A/P, A/R, and R&D budgets",
+    "• Accurate and timely work",
+    "Own the go-to-market plan. Go above and beyond",
+    "You manage your time, react quickly, rest well, and express ideas",
+  ])("tidak terkecoh kata Inggris biasa: %s", (text) => expect(detectJobSkills("Staff", text)).toEqual([]));
+  it.each([
+    ["Menguasai software Accurate dan MYOB", ["Accurate", "MYOB"]],
+    ["• Accurate", ["Accurate"]],
+    ["Go developer dengan pengalaman REST API", ["Go", "REST API"]],
+    ["Statistics in R, APIs in Go", ["Go", "R", "Statistika"]],
+    ["React, Express, Spring", ["React", "Express.js", "Spring Boot"]],
+  ])("tetap mengenali nama yang dimaksud: %s", (text, names) => expect(detectJobSkills("Staff", text).sort()).toEqual([...names].sort()));
 });
 
 describe("F-37, lowongan mencurigakan", () => {
@@ -62,6 +75,8 @@ describe("F-37, lowongan mencurigakan", () => {
     ["data perbankan", { description: "Siapkan foto ATM dan kode OTP." }],
     ["penghasilan mudah", { description: "Cukup like dan follow, komisi harian." }],
     ["email sementara", { applyEmail: "hr@mailinator.com" }],
+    ["konten dewasa di judul", { title: "Chat Specialist (18+)" }],
+    ["konten dewasa di deskripsi", { description: "Mengelola akun OnlyFans milik kreator." }],
   ])("memblokir: %s", (_name, patch) => expect(assessJob({ ...base, ...patch }).blocked).toBe(true));
 
   it("tidak memblokir peringatan antipenipuan yang wajar", () => {

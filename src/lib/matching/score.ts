@@ -47,6 +47,7 @@ export type JobForMatch = {
   jobType: JobTypeId | null;
   salaryMin: number | null;
   salaryMax: number | null;
+  salaryNote: string | null;
   minExperience: number | null;
   minEducation: EducationId | null;
   skills: string[];
@@ -134,7 +135,7 @@ function scoreExperience(c: Candidate, job: JobForMatch): Part {
 
 function scoreSalary(c: Candidate, job: JobForMatch): Part {
   const top = job.salaryMax ?? job.salaryMin;
-  if (!top) return { ratio: 0.5, note: "Gaji tidak disebutkan" };
+  if (!top) return { ratio: 0.5, note: job.salaryNote ? "Gaji dalam mata uang asing, tidak dibandingkan" : "Gaji tidak disebutkan" };
   if (!c.salaryMin || top >= c.salaryMin) return { ratio: 1, note: "Masuk range gaji Anda" };
   return { ratio: Math.max(0, 1 - (2 * (c.salaryMin - top)) / c.salaryMin), note: "Di bawah gaji minimum Anda" };
 }

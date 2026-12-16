@@ -27,3 +27,10 @@ export const BLOCK_LABEL: Record<string, string> = {
   pendidikan: "Syarat pendidikannya lebih tinggi dari yang Anda isi.",
   pengalaman: "Syarat pengalamannya lebih tinggi dari yang Anda isi.",
 };
+
+/** Sumber yang syarat API-nya mewajibkan kredit bertautan, berdasarkan nama sumbernya. */
+export const SOURCE_SITES: Record<string, string> = {
+  Himalayas: "https://himalayas.app",
+  Jobicy: "https://jobicy.com",
+  Jooble: "https://id.jooble.org",
+};

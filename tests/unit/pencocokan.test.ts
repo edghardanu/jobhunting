@@ -31,6 +31,7 @@ const job: JobForMatch = {
   jobType: "penuh_waktu",
   salaryMin: 8_000_000,
   salaryMax: 11_000_000,
+  salaryNote: null,
   minExperience: 2,
   minEducation: "s1",
   skills: ["React", "TypeScript", "GraphQL"],

@@ -17,7 +17,7 @@ test("endpoint menolak permintaan tanpa sesi atau tanpa kunci", async ({ request
   expect((await request.post("/api/cron/tick")).status()).toBe(401);
   expect((await request.post("/api/telegram/webhook", { data: { update_id: 1 } })).status()).toBe(401);
   expect((await request.post("/api/email/inbound", { data: {} })).status()).toBe(503);
-  expect((await request.get("/api/storage/local?op=get&key=x")).status()).toBe(403);
+  expect((await request.get("/api/storage/file?op=get&key=x")).status()).toBe(403);
   expect((await request.post("/api/cron/tick", { headers: { Authorization: "Bearer kunci-cron-uji-e2e" } })).status()).toBe(200);
 });
 

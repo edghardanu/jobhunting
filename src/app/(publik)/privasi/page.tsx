@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         <li>Penyedia email, penyimpanan berkas, dan database memproses data atas perintah kami.</li>
         <li>Telegram menerima ringkasan kabar, tanpa berkas CV dan tanpa nomor identitas.</li>
         <li>
-          Saat Anda menekan Perbarui lowongan, kata kunci, kota, alamat IP, dan jenis peramban Anda dapat dikirim ke penyedia pencarian lowongan Careerjet karena mereka mewajibkannya. Nama dan CV Anda tidak ikut dikirim.
+          Penyedia data lowongan Himalayas dan Jooble menerima posisi dan kota yang dicari. Nama, kontak, CV, dan alamat IP Anda tidak ikut dikirim.
         </li>
       </ul>
       <h2>Keamanan</h2>

@@ -3,7 +3,7 @@ import { Notice } from "@/components/ui/notice";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { EDUCATION_OPTIONS, JOB_TYPE_OPTIONS, labelOf } from "@/lib/constants/options";
 import { APPLY_MODE } from "@/lib/constants/status";
-import { formatDate, formatSalary, joinNatural } from "@/lib/format";
+import { formatDate, joinNatural, jobSalary } from "@/lib/format";
 import { BLOCK_LABEL, placeLine } from "@/lib/job-text";
 import type { MatchView } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -50,7 +50,7 @@ export function JobDetail({ item, description, blockedBy, headingLevel: Heading,
             <p className="text-note text-muted">
               {job.company}, {placeLine(job)}
             </p>
-            <p className="tabular mt-1 text-item">{formatSalary(job.salaryMin, job.salaryMax)}</p>
+            <p className="tabular mt-1 text-item">{jobSalary(job)}</p>
           </div>
         </header>
 
@@ -127,7 +127,14 @@ export function JobDetail({ item, description, blockedBy, headingLevel: Heading,
 
         <footer className="grid gap-2 border-t pt-4">
           <p className="text-note text-muted">
-            Sumber: {job.sourceName}
+            Sumber:{" "}
+            {job.url && !job.isOwn ? (
+              <a href={job.url} target="_blank" rel="noopener" className="link">
+                {job.sourceName}
+              </a>
+            ) : (
+              job.sourceName
+            )}
             {job.postedAt && `, tayang ${formatDate(job.postedAt)}`}
           </p>
           <div className="-ml-4 flex flex-wrap">

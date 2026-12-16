@@ -229,7 +229,7 @@ export const jobSources = sqliteTable(
     id: text("id").primaryKey(),
     name: text("name").notNull(),
     type: text("type", {
-      enum: ["jooble", "careerjet", "feed", "manual", "tautan_pengguna", "kemitraan"],
+      enum: ["himalayas", "jobicy", "jooble", "careerjet", "feed", "manual", "tautan_pengguna", "kemitraan"],
     }).notNull(),
     /** Catatan izin: nomor perjanjian, tautan ketentuan, atau bukti persetujuan. */
     permissionRef: text("permission_ref"),
@@ -266,6 +266,8 @@ export const jobs = sqliteTable(
     jobType: text("job_type").$type<JobTypeId>(),
     salaryMin: integer("salary_min"),
     salaryMax: integer("salary_max"),
+    /** Gaji dalam mata uang asing, misalnya "USD 20–35 per jam". */
+    salaryNote: text("salary_note"),
     minExperience: real("min_experience"),
     minEducation: text("min_education").$type<EducationId>(),
     description: text("description").notNull().default(""),

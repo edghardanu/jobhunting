@@ -4,6 +4,7 @@ import { AppError } from "@/lib/errors";
 import { userRoute } from "@/lib/http";
 import { createId } from "@/lib/ids";
 import { enqueue } from "@/lib/queue/queue";
+import { MINUTE } from "@/lib/time";
 
 export const POST = userRoute({}, async ({ user }) => {
   const [profile, prefs] = await Promise.all([
@@ -14,4 +15,7 @@ export const POST = userRoute({}, async ({ user }) => {
   if (!prefs?.completedAt) throw new AppError(409, "preferensi_kosong", "Isi preferensi dulu.");
   await db.update(schema.users).set({ onboardedAt: user.onboardedAt ?? new Date() }).where(eq(schema.users.id, user.id));
   await enqueue("cocokkan", { userId: user.id }, { dedupeKey: `cocokkan:${user.id}:${createId()}` });
+  // Posisi yang baru diminati langsung dicari, tanpa menunggu jadwal. Paling sering tiap 10 menit untuk semua pengguna.
+  const slot = Math.floor(Date.now() / (10 * MINUTE));
+  await enqueue("sinkron_sumber", { sourceId: "himalayas" }, { dedupeKey: `sinkron:himalayas:baru:${slot}` });
 });

@@ -60,6 +60,10 @@ export function formatSalary(min: number | null, max: number | null, suffix = " 
   return `Rp${unit((min ?? max)!)}${suffix}`;
 }
 
+/** Gaji lowongan, termasuk yang hanya disebutkan dalam mata uang asing. */
+export const jobSalary = (job: { salaryMin: number | null; salaryMax: number | null; salaryNote: string | null }, suffix?: string) =>
+  !job.salaryMin && !job.salaryMax && job.salaryNote ? job.salaryNote : formatSalary(job.salaryMin, job.salaryMax, suffix);
+
 export const formatNumber = (value: number) => value.toLocaleString("id-ID");
 export const formatRupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
 

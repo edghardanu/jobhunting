@@ -1,18 +1,18 @@
-/** Kamus keahlian. Entri pertama adalah nama baku, sisanya ejaan lain. */
+/** Kamus keahlian. Entri pertama adalah nama baku, sisanya ejaan lain. Ejaan lain yang berhuruf besar harus sama persis. */
 const RAW: string[][] = [
   // Teknologi
   ["JavaScript", "java script", "ecmascript"], ["TypeScript"], ["React", "react.js", "reactjs"], ["Next.js", "nextjs"],
   ["Vue.js", "vue", "vuejs"], ["Nuxt.js", "nuxt"], ["Angular"], ["Svelte"], ["HTML", "html5"], ["CSS", "css3"], ["Sass", "scss"],
-  ["Tailwind CSS", "tailwind"], ["Bootstrap"], ["jQuery"], ["Node.js", "nodejs"], ["Express.js", "express"], ["NestJS", "nest.js"],
+  ["Tailwind CSS", "tailwind"], ["Bootstrap"], ["jQuery"], ["Node.js", "nodejs"], ["Express.js", "expressjs", "Express"], ["NestJS", "nest.js"],
   ["PHP"], ["Laravel"], ["CodeIgniter"], ["Symfony"], ["WordPress"], ["Python"], ["Django"], ["Flask"], ["FastAPI"],
-  ["Java"], ["Spring Boot", "spring"], ["Kotlin"], ["Swift"], ["Flutter"], ["Dart"], ["React Native"], ["Android"], ["iOS"],
+  ["Java"], ["Spring Boot", "springboot", "Spring"], ["Kotlin"], ["Swift"], ["Flutter"], ["Dart"], ["React Native"], ["Android"], ["iOS"],
   ["Go", "golang"], ["Rust"], ["C++"], ["C#"], [".NET", "asp.net", "dotnet"], ["Ruby on Rails", "ruby"], ["Scala"],
-  ["GraphQL"], ["REST API", "restful", "rest"], ["gRPC"], ["Microservices"], ["SQL"], ["MySQL", "mariadb"], ["PostgreSQL", "postgres"],
+  ["GraphQL"], ["REST API", "restful", "REST"], ["gRPC"], ["Microservices"], ["SQL"], ["MySQL", "mariadb"], ["PostgreSQL", "postgres"],
   ["SQL Server", "mssql"], ["Oracle"], ["MongoDB"], ["Redis"], ["Elasticsearch"], ["Firebase"], ["Kafka"], ["RabbitMQ"],
   ["Docker"], ["Kubernetes", "k8s"], ["AWS", "amazon web services"], ["Google Cloud", "gcp"], ["Azure"], ["Terraform"], ["Ansible"],
   ["CI/CD", "jenkins", "github actions", "gitlab ci"], ["Git", "github", "gitlab"], ["Linux"], ["Nginx"], ["Bash", "shell scripting"],
   ["Jest"], ["Cypress"], ["Playwright"], ["Selenium"], ["Postman"], ["JMeter"], ["Manual Testing", "uat"], ["Automation Testing", "test automation"],
-  ["Jaringan Komputer", "networking", "mikrotik", "cisco"], ["Troubleshooting"], ["Penetration Testing", "pentest"], ["Agile"], ["Scrum"], ["Jira"],
+  ["Jaringan Komputer", "computer networking", "network administration", "tcp/ip", "mikrotik", "cisco", "Networking"], ["Troubleshooting"], ["Penetration Testing", "pentest"], ["Agile"], ["Scrum"], ["Jira"],
   // Data
   ["Pandas"], ["NumPy"], ["R"], ["Excel", "microsoft excel", "ms excel", "spreadsheet", "google sheets"], ["Power BI", "powerbi"], ["Tableau"],
   ["Looker Studio", "looker", "data studio"], ["Statistika", "statistics", "statistical analysis"], ["Machine Learning"], ["Deep Learning"],
@@ -29,14 +29,14 @@ const RAW: string[][] = [
   ["Negosiasi", "negotiation"], ["Sales", "penjualan"], ["CRM", "salesforce", "hubspot"], ["Lead Generation"], ["Riset Pasar", "market research"], ["Public Speaking"], ["Presentasi", "presentation"],
   // Keuangan
   ["Akuntansi", "accounting"], ["Laporan Keuangan", "financial report", "financial statement"], ["Perpajakan", "pajak", "tax", "brevet", "e-faktur"],
-  ["Accurate"], ["SAP"], ["MYOB"], ["Xero"], ["QuickBooks"], ["Budgeting", "anggaran"], ["Rekonsiliasi Bank", "bank reconciliation"], ["Audit", "auditing"],
+  ["Accurate", "accurate online", "software accurate", "program accurate", "aplikasi accurate"], ["SAP"], ["MYOB"], ["Xero"], ["QuickBooks"], ["Budgeting", "anggaran"], ["Rekonsiliasi Bank", "bank reconciliation"], ["Audit", "auditing"],
   ["Financial Modeling", "financial modelling"], ["Payroll", "penggajian"], ["Invoicing", "invoice"],
   // Administrasi, SDM, operasional
   ["Microsoft Office", "ms office"], ["Microsoft Word", "ms word"], ["PowerPoint", "microsoft powerpoint"], ["Data Entry", "input data"], ["Administrasi", "administration"],
   ["Korespondensi", "surat menyurat"], ["Arsip", "filing", "pengarsipan"], ["Rekrutmen", "recruitment", "talent acquisition"], ["Training", "pelatihan karyawan"],
   ["Hubungan Industrial", "industrial relations"], ["BPJS"], ["Manajemen Proyek", "project management"], ["Manajemen Waktu", "time management"], ["Kepemimpinan", "leadership"],
   ["Manajemen Stok", "inventory", "stock opname", "inventaris"], ["Logistik", "logistics"], ["Pengadaan", "procurement", "purchasing"], ["PPIC"], ["Quality Control", "kendali mutu"],
-  ["ISO 9001"], ["K3", "hse", "ak3"], ["Lean Manufacturing", "lean", "kaizen", "5s"], ["Six Sigma"], ["PLC"], ["Kontrak", "contract drafting", "legal drafting"],
+  ["ISO 9001"], ["K3", "hse", "ak3"], ["Lean Manufacturing", "lean management", "kaizen", "5s", "Lean"], ["Six Sigma"], ["PLC"], ["Kontrak", "contract drafting", "legal drafting"],
   ["RAB", "estimasi biaya"], ["Forklift"], ["SIM A"], ["SIM C"], ["SIM B1"],
   // Layanan
   ["Customer Service", "layanan pelanggan", "customer support"], ["Komunikasi", "communication"], ["Zendesk"], ["Mengajar", "teaching"], ["Kurikulum", "curriculum"],
@@ -49,15 +49,24 @@ const RAW: string[][] = [
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Nama yang juga kata biasa: hanya dikenali dengan huruf besar yang tepat. */
-const CASE_SENSITIVE = new Set(["Go", "R", "Dart", "Swift", "Rust", "Spark", "STR", "SEM", "Sketch", "Oracle"]);
+const CASE_SENSITIVE = new Set(["Go", "R", "Dart", "Swift", "Rust", "Spark", "STR", "SEM", "Sketch", "Oracle", "Accurate"]);
+
+/** Singkatan dan frasa Inggris yang memuat nama keahlian tanpa memaksudkannya. */
+const NOISE = /\bA\/R\b|\bR ?& ?D\b|\bgo-to\b|\breact (?:to|quickly)\b/gi;
 
 const ENTRIES = RAW.map(([name, ...aliases]) => {
-  const strict = CASE_SENSITIVE.has(name);
-  const boundary = (body: string, flags: string) =>
-    new RegExp(`(?<![\\p{L}\\p{N}+#.])(?:${body})(?![\\p{L}\\p{N}+#])`, flags);
-  const patterns = strict
-    ? [boundary(escape(name), "u"), ...(aliases.length ? [boundary(aliases.map(escape).join("|"), "iu")] : [])]
-    : [boundary([name, ...aliases].map(escape).join("|"), "iu")];
+  const isStrict = (s: string) => (s === name ? CASE_SENSITIVE.has(s) : /\p{Lu}/u.test(s));
+  const boundary = (names: string[]) => `(?<![\\p{L}\\p{N}+#.])(?:${names.map(escape).join("|")})(?![\\p{L}\\p{N}+#])`;
+  const spellings = [name, ...aliases];
+  const strict = spellings.filter(isStrict);
+  const loose = spellings.filter((s) => !isStrict(s));
+  const patterns: RegExp[] = [];
+  if (loose.length) patterns.push(new RegExp(boundary(loose), "iu"));
+  if (strict.length) {
+    // Huruf besar di awal kalimat belum tentu nama: "Accurate data entry", "Go above and beyond".
+    const opening = `(?<=(?:^|[.!?:;•*–-])\\s*)(?:${strict.map(escape).join("|")}) (?!(?:dan|atau|developer|engineer|programming) )\\p{Ll}`;
+    patterns.push(new RegExp(`(?!${opening})${boundary(strict)}`, "mu"));
+  }
   return { name, aliases, patterns };
 });
 
@@ -66,7 +75,7 @@ export const SKILL_NAMES = ENTRIES.map((e) => e.name);
 const CANONICAL = new Map<string, string>();
 for (const e of ENTRIES) {
   CANONICAL.set(e.name.toLowerCase(), e.name);
-  for (const a of e.aliases) if (!CANONICAL.has(a)) CANONICAL.set(a, e.name);
+  for (const a of e.aliases.map((s) => s.toLowerCase())) if (!CANONICAL.has(a)) CANONICAL.set(a, e.name);
 }
 
 export function canonicalSkill(raw: string) {
@@ -75,7 +84,8 @@ export function canonicalSkill(raw: string) {
 }
 
 export function detectSkills(text: string): string[] {
-  return ENTRIES.filter((e) => e.patterns.some((p) => p.test(text))).map((e) => e.name);
+  const clean = text.replace(NOISE, " ");
+  return ENTRIES.filter((e) => e.patterns.some((p) => p.test(clean))).map((e) => e.name);
 }
 
 /**

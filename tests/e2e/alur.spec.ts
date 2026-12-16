@@ -162,6 +162,27 @@ test("menambah lowongan dari tautan sendiri", async () => {
   await expect(page.getByLabel(/tautan/i).first()).toHaveValue("https://karier.contoh.example/frontend");
 });
 
+test("CV di atas batas 4,5 MB hosting diunggah per potongan dan terunduh utuh", async () => {
+  const pdf = await makePdf(undefined, 5 * 1024 * 1024);
+  await page.goto("/pengaturan");
+  const parts: number[] = [];
+  const watch = (r: { url: () => string; request: () => { method: () => string } }) => {
+    if (r.url().includes("/api/storage/file") && r.request().method() === "PUT") parts.push(Number(new URL(r.url()).searchParams.get("part")));
+  };
+  page.on("response", watch);
+  await page.getByRole("button", { name: "Unggah versi baru" }).click();
+  await page.getByLabel("Berkas CV dalam PDF").setInputFiles(await file("cv-besar.pdf", "application/pdf", pdf));
+  await expect(page.getByRole("link", { name: "Buka cv-besar.pdf" })).toBeVisible({ timeout: 60_000 });
+  page.off("response", watch);
+  expect(parts).toEqual([0, 1, 2]);
+
+  const { resumes } = await (await page.request.get("/api/resumes")).json();
+  const saved = resumes.find((r: { fileName: string }) => r.fileName === "cv-besar.pdf");
+  const download = await page.request.get(`/api/resumes/${saved.id}/file`);
+  expect(download.headers()["content-type"]).toBe("application/pdf");
+  expect(pdf.equals(await download.body())).toBe(true);
+});
+
 test("data bisa diunduh", async () => {
   const response = await page.request.get("/api/account/export");
   expect(response.status()).toBe(200);

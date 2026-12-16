@@ -19,4 +19,8 @@ export type RawJob = {
   postedAt?: Date | null;
   expiresAt?: Date | null;
   isSnippet?: boolean;
+  /** Gaji dalam mata uang asing, ditampilkan apa adanya. */
+  salaryNote?: string;
+  /** Sumber mewajibkan lamaran lewat tautannya, jadi email di deskripsi tidak dipakai. */
+  applyOnSite?: boolean;
 };

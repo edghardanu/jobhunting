@@ -29,6 +29,8 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 const TYPE_LABEL = {
+  himalayas: "API Himalayas",
+  jobicy: "API Jobicy",
   jooble: "API Jooble",
   careerjet: "API Careerjet",
   feed: "Feed perusahaan",

@@ -2,7 +2,7 @@ import { InlineKeyboard } from "grammy";
 import { APPLY_MODE, canTransition, STATUS_LABEL, type ApplicationStatus } from "../constants/status";
 import type { schema } from "../db/client";
 import { env } from "../env";
-import { formatDate, formatSalary } from "../format";
+import { formatDate, jobSalary } from "../format";
 import { placeLine } from "../job-text";
 
 type Application = typeof schema.applications.$inferSelect;
@@ -25,7 +25,10 @@ function webLink(keyboard: InlineKeyboard, label: string, path: string) {
 
 const jobLine = (job: Job) => `<b>${esc(clip(job.title, 80))}</b> di ${esc(clip(job.company, 60))}`;
 
-const salaryLine = (job: Job) => formatSalary(job.salaryMin, job.salaryMax, "");
+const salaryLine = (job: Job) => jobSalary(job, "");
+
+/** Kredit sumber untuk lowongan yang dilamar di situs lain. Telegram menjadikan nama domain sebagai tautan. */
+const sourceLine = (job: Job) => job.applyMethod === "situs" && job.url && `Sumber: ${new URL(job.url).hostname.replace(/^www\./, "")}`;
 
 /** DESIGN 6: persetujuan lamaran. */
 export function approvalMessage(application: Application, job: Job, match: Match | undefined): BotMessage {
@@ -41,6 +44,7 @@ export function approvalMessage(application: Application, job: Job, match: Match
     `${esc(clip(placeLine(job), 70))}, ${salaryLine(job)}`,
     match && `Alasan: ${esc(clip(match.reasons.highlights.slice(0, 2).join(". "), 110))}`,
     `Cara lamar: ${action.label.toLowerCase()}`,
+    sourceLine(job),
     job.fraudReasons.length > 0 && `Perhatikan: ${esc(clip(job.fraudReasons.join(". "), 110))}`,
   ];
   return { text: lines.filter(Boolean).join("\n"), keyboard };
@@ -205,6 +209,7 @@ export function recommendationMessage(match: Match, job: Job, mode: Application[
         `Alasan: ${esc(clip(match.reasons.highlights.join(". "), 110))}`,
         missing.length > 0 && `Kurang: ${esc(missing.join(", "))}`,
         `Cara lamar: ${action.label.toLowerCase()}`,
+        sourceLine(job),
       ]
         .filter(Boolean)
         .join("\n") + link,

@@ -21,6 +21,9 @@ const SECRETS = /\b(?:pin atm|kartu atm|foto atm|nomor rekening|buku tabungan|ko
 const CHAT_ONLY = /\b(?:hubungi|chat|kirim|interview|wawancara)\b[^.\n]{0,30}\b(?:telegram|whatsapp|wa)\b/i;
 const EASY_MONEY = /\b(?:cukup (?:like|follow|subscribe)|kerja (?:like|klik)|penghasilan (?:harian|jutaan) (?:tanpa|mudah)|komisi harian|tugas online berbayar|modal hp)\b/i;
 
+/** Bukan penipuan, tetapi tidak pantas direkomendasikan kepada pencari kerja umum. */
+const ADULT = /\b(?:only ?fans|nsfw|porn\w*|cam ?girls?|fan chat|adult (?:content|entertainment|industry|site|model)s?|konten dewasa)\b/i;
+
 export function assessJob(job: Input): { blocked: boolean; reasons: string[] } {
   const strong: string[] = [];
   const weak: string[] = [];
@@ -28,6 +31,7 @@ export function assessJob(job: Input): { blocked: boolean; reasons: string[] } {
 
   if (sentences.some((s) => FEE.test(s) && !NO_FEE.test(s))) strong.push("Meminta biaya atau transfer uang");
   if (sentences.some((s) => SECRETS.test(s) && !NO_FEE.test(s))) strong.push("Meminta data perbankan");
+  if (ADULT.test(job.title) || ADULT.test(job.description) || /\b18\+/.test(job.title)) strong.push("Konten dewasa");
   if (EASY_MONEY.test(job.description)) strong.push("Menjanjikan penghasilan mudah");
 
   const domain = job.applyEmail?.split("@")[1] ?? "";

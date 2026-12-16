@@ -27,7 +27,7 @@ const run = (args) => {
   if (status) process.exit(status);
 };
 run(["node_modules/tsx/dist/cli.mjs", "scripts/migrate.ts"]);
-run(["node_modules/tsx/dist/cli.mjs", "scripts/seed.ts"]);
+run(["node_modules/tsx/dist/cli.mjs", "scripts/seed.ts", "--tanpa-api"]);
 
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "localhost", "-p", port], { env, stdio: "inherit" });
 server.on("exit", (code) => process.exit(code ?? 0));

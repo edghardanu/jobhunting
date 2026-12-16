@@ -1,9 +1,10 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "../db/client";
+import { SCHEDULED_TYPES } from "../jobs/sources";
 import { HOUR, MINUTE } from "../time";
 import { enqueue, runQueue } from "./queue";
 
-/** Sumber yang sudah waktunya ditarik. Careerjet hanya dipicu pengguna. */
+/** Sumber yang sudah waktunya ditarik. */
 async function enqueueDueSources(now: Date) {
   const s = schema.jobSources;
   const due = await db
@@ -12,7 +13,7 @@ async function enqueueDueSources(now: Date) {
     .where(
       and(
         eq(s.isEnabled, true),
-        inArray(s.type, ["jooble", "feed"]),
+        inArray(s.type, [...SCHEDULED_TYPES]),
         sql`coalesce(${s.lastSyncAt}, 0) + ${s.syncIntervalMinutes} * ${MINUTE} <= ${now.getTime()}`,
       ),
     );

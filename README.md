@@ -24,7 +24,6 @@ Dengan `LOCAL_MODE=true` dan `APP_URL` di localhost, layanan yang kuncinya belum
 | Layanan | Pengganti lokal |
 |---|---|
 | Email dan Telegram | Masuk ke halaman `/dev/kotak-keluar`. Di sana Anda bisa membuka tautan masuk, menekan tombol bot, mengetik perintah bot, dan membalas sebagai perusahaan. |
-| Object storage | Berkas terenkripsi di `data/files` |
 | AI dan embedding | Aturan lokal. Pembacaan CV dan klasifikasi balasan lebih sederhana daripada dengan Claude. |
 
 Mode lokal tidak pernah aktif bila `APP_URL` bukan localhost.
@@ -52,7 +51,7 @@ Isi `ADMIN_EMAILS` dengan email yang Anda pakai untuk masuk, lalu buka `/admin`.
 | `npm run db:migrate` | Menjalankan migrasi. Wajib setiap kali ada berkas baru di `drizzle/` |
 | `npm run db:seed` | Mengisi sumber lowongan bawaan |
 | `npm run bot:poll` | Bot Telegram sungguhan dari localhost |
-| `npm run bot:webhook` | Mendaftarkan webhook bot di server. Tambahkan `-- --hapus` untuk mencabutnya |
+| `npm run bot:webhook` | Mendaftarkan webhook bot ke `APP_URL`. Tambahkan `-- --hapus` untuk mencabutnya |
 | `npm run typecheck`, `npm run lint`, `npm test` | Pemeriksaan tipe, lint, uji unit dan integrasi |
 | `npm run e2e` | Uji browser. Jalankan `npm run build` lebih dulu |
 
@@ -70,7 +69,14 @@ Isi `TURSO_DATABASE_URL` dan `TURSO_AUTH_TOKEN`, lalu jalankan `npm run db:migra
 
 Daftarkan redirect URI `{APP_URL}/api/auth/callback/google`, lalu isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`.
 
-### Penyimpanan CV (Cloudflare R2 atau S3)
+### Penyimpanan CV
+
+Secara bawaan CV disimpan di database (tabel `file_parts`), jadi tidak ada layanan tambahan yang perlu dipasang. Berkas dikirim per potongan 2 MB karena Vercel membatasi isi permintaan sekitar 4,5 MB, dan setiap potongan dienkripsi AES-256-GCM.
+
+- Kunci enkripsinya diturunkan dari `BETTER_AUTH_SECRET`. Bila nilainya diganti, CV yang sudah tersimpan tidak bisa dibaca lagi. Lingkungan yang memakai database yang sama harus memakai nilai yang sama.
+- Satu pengguna bisa menyimpan sampai 10 CV masing-masing 10 MB, jadi pantau kuota database.
+
+**Cloudflare R2 atau S3 (opsional).** Sesuai saran PRD untuk skala besar. Bila variabel `S3_*` terisi, CV baru disimpan di sana. CV yang sudah ada di database tidak ikut dipindahkan, jadi tentukan pilihan sebelum ada pengguna.
 
 1. Buat bucket privat dan isi variabel `S3_*`. Untuk AWS S3, isi juga `S3_SSE=AES256`.
 2. Browser mengunggah langsung ke bucket, jadi izinkan CORS dari domain aplikasi:
@@ -101,7 +107,13 @@ Naikkan volume kirim domain baru secara bertahap supaya tidak dianggap spam.
 ### Telegram
 
 1. Buat bot di @BotFather, lalu isi `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_BOT_USERNAME`. `TELEGRAM_WEBHOOK_SECRET` adalah kunci acak buatan sendiri.
-2. Di localhost jalankan `npm run bot:poll`. Di server jalankan `npm run bot:webhook` sekali.
+2. Di localhost jalankan `npm run bot:poll`. Untuk situs yang sudah online, daftarkan webhook sekali. Tanpa ini bot tidak membalas apa pun:
+
+```bash
+APP_URL=https://domainanda.com npm run bot:webhook
+```
+
+`TELEGRAM_WEBHOOK_SECRET` di komputer dan di server harus sama. Satu bot hanya bisa dipakai di satu tempat: selama webhook aktif, `bot:poll` menolak berjalan.
 
 ### AI (Claude)
 
@@ -116,7 +128,9 @@ Embedding memakai Voyage bila `VOYAGE_API_KEY` terisi, selain itu embedding loka
 
 ### Jadwal
 
-Panggil `POST {APP_URL}/api/cron/tick` tiap menit dengan header `Authorization: Bearer <CRON_SECRET>`. QStash, Vercel Cron (memakai GET, paketnya harus mendukung jadwal tiap menit), atau cron biasa bisa dipakai.
+Panggil `POST {APP_URL}/api/cron/tick` tiap menit dengan header `Authorization: Bearer <CRON_SECRET>`. QStash atau cron biasa bisa dipakai.
+
+[vercel.json](vercel.json) sudah memanggilnya sekali sehari pukul 05.00 WIB, batas paket gratis Vercel. Itu cukup untuk menarik lowongan, asalkan `CRON_SECRET` terisi di Vercel. Untuk pengingat dan pengiriman yang tepat waktu, tetap pasang pemicu tiap menit.
 
 ## Sumber lowongan
 
@@ -126,9 +140,20 @@ Sumber hanya bisa aktif bila punya catatan izin (`permission_ref`); aturan ini j
 |---|---|
 | Input admin | Formulir di `/admin` |
 | Tautan pengguna | Pengguna mengisi data lowongan dari tautannya sendiri. Hanya terlihat oleh pengirimnya |
-| Jooble | Isi `JOOBLE_API_KEY`, lalu `npm run db:seed` |
-| Careerjet | Isi `CAREERJET_API_KEY`, lalu `npm run db:seed`. Hanya ditarik saat pengguna menekan "Perbarui lowongan", karena API-nya meminta IP pengguna |
+| Himalayas | Aktif sejak `npm run db:seed`, tanpa kunci. Lowongan remote yang terbuka untuk Indonesia: 60 terbaru ditambah pencarian per posisi yang diminati pengguna |
+| Jobicy | Aktif sejak `npm run db:seed`, tanpa kunci. Lowongan remote untuk seluruh dunia dan Asia Pasifik |
+| Jooble | Lowongan lokal per kota. Daftar kunci gratis di [id.jooble.org](https://id.jooble.org/api/about), isi `JOOBLE_API_KEY`, lalu `npm run db:seed` |
+| Careerjet | Nonaktif. Syaratnya melarang menyimpan lowongan ke database sendiri dan mewajibkan IP server tetap. Perlu izin tertulis dulu, lalu isi `CAREERJET_API_KEY`, aktifkan di `/admin`, dan sebutkan di halaman privasi |
 | Feed perusahaan | Ditambahkan di `/admin`: Greenhouse, Lever, atau JSON |
+
+Syarat [Himalayas](https://himalayas.app/terms) dan [Jobicy](https://jobi.cy/apidocs) yang dijaga kode, jadi jangan dihapus:
+
+- Nama sumber tampil dengan tautan di halaman lowongan dan pesan Telegram.
+- Lamaran selalu diarahkan ke tautan asli (mode terbantu), walau deskripsinya memuat alamat email.
+- Penarikan terjadwal tiap 6 jam.
+- Lowongan yang kedaluwarsa dihapus, kecuali yang sudah menjadi riwayat lamaran pengguna.
+
+Gaji dalam mata uang asing ditampilkan apa adanya dan tidak dibandingkan dengan range gaji pengguna. Lowongan berkonten dewasa diblokir.
 
 Feed JSON berupa array, dilayani lewat https:
 
@@ -187,7 +212,7 @@ tests/              unit, integration, e2e
 
 - Halaman privasi dan ketentuan adalah draf. Tinjau bersama penasihat hukum, dan isi `CONTACT_EMAIL`.
 - Jawab pertanyaan terbuka di PRD bagian 14, terutama lama penyimpanan CV untuk akun yang tidak aktif. Belum ada penghapusan otomatis untuk kasus itu.
-- Uji kuota, cakupan, dan ketentuan tampil Jooble dan Careerjet.
+- Uji kuota, cakupan, dan ketentuan tampil Jooble.
 - Aktifkan cadangan harian database dan uji pemulihannya tiap bulan.
 - Isi `SENTRY_DSN` dan pantau `/admin`, yang juga menampilkan metrik PRD bagian 1.2.
 

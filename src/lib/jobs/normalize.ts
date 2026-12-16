@@ -142,7 +142,7 @@ export function normalizeJob(raw: RawJob, now: Date) {
       ? { min: raw.salaryMin ?? null, max: raw.salaryMax ?? null }
       : parseSalary(raw.salaryText ?? "");
   const url = httpsUrl(raw.url);
-  const applyEmail = raw.applyEmail?.trim().toLowerCase() || detectApplyEmail(description);
+  const applyEmail = raw.applyOnSite ? null : raw.applyEmail?.trim().toLowerCase() || detectApplyEmail(description);
   if (!applyEmail && !url) return null;
 
   const postedAt = raw.postedAt && !Number.isNaN(raw.postedAt.getTime()) ? raw.postedAt : now;
@@ -161,6 +161,7 @@ export function normalizeJob(raw: RawJob, now: Date) {
     jobType: raw.jobType ?? detectJobType([title, description.slice(0, 600)].join("\n")),
     salaryMin: salary.min,
     salaryMax: salary.max,
+    salaryNote: raw.salaryNote ?? null,
     minExperience,
     minEducation,
     description,

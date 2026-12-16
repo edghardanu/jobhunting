@@ -2,7 +2,7 @@
 import Link from "next/link";
 import type { MouseEvent } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatSalary } from "@/lib/format";
+import { jobSalary } from "@/lib/format";
 import { placeLine, skillLine } from "@/lib/job-text";
 import type { MatchView } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -43,7 +43,7 @@ export function JobRow({ item, selected = false, onSelect }: Props) {
         <p className="text-note text-muted">
           {job.company}, {placeLine(job)}
         </p>
-        <p className="tabular mt-1 text-note">{formatSalary(job.salaryMin, job.salaryMax)}</p>
+        <p className="tabular mt-1 text-note">{jobSalary(job)}</p>
         {reasons && <p className="text-note text-muted">{skillLine(reasons)}</p>}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <ApplyModeBadge mode={job.mode} />

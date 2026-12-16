@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ApplicationRow } from "@/components/application/application-row";
 import { StatusBadge } from "@/components/application/status-badge";
 import { JobListSkeleton, JobRow } from "@/components/job/job-row";
+import { SourceCredits } from "@/components/job/source-credits";
 import { Banners } from "@/components/layout/banners";
 import { LiveRefresh } from "@/components/layout/live-refresh";
 import { Page, PageHeader } from "@/components/layout/page";
@@ -82,11 +83,14 @@ async function Dashboard() {
             </Link>
           </div>
           {matches.length ? (
-            <ul className="panel overflow-hidden">
-              {matches.map((item) => (
-                <JobRow key={item.job.id} item={item} />
-              ))}
-            </ul>
+            <>
+              <ul className="panel overflow-hidden">
+                {matches.map((item) => (
+                  <JobRow key={item.job.id} item={item} />
+                ))}
+              </ul>
+              <SourceCredits items={matches} />
+            </>
           ) : (
             <div className="panel grid justify-items-start gap-4 p-6">
               <p>Belum ada yang cocok. Coba tambah lokasi atau longgarkan range gaji.</p>

@@ -8,6 +8,9 @@ import { DEMO_JOBS } from "./demo-jobs";
 
 type NewSource = typeof schema.jobSources.$inferInsert;
 
+/** Uji browser memakai --tanpa-api supaya tidak memanggil layanan luar. */
+const offline = process.argv.includes("--tanpa-api");
+
 /** Sumber bawaan. Yang aktif wajib punya catatan izin, basis data menolak selain itu. */
 const SOURCES: NewSource[] = [
   {
@@ -24,6 +27,21 @@ const SOURCES: NewSource[] = [
     permissionRef: "Dikirim sendiri oleh pengguna dan hanya terlihat oleh pengirimnya",
     isEnabled: true,
   },
+  // Syarat kedua API ini diperiksa pada 16 Desember 2026.
+  {
+    id: "himalayas",
+    name: "Himalayas",
+    type: "himalayas",
+    permissionRef: "Syarat API Himalayas pasal 113: boleh ditampilkan di situs sendiri, termasuk komersial, dengan kredit. https://himalayas.app/terms",
+    isEnabled: !offline,
+  },
+  {
+    id: "jobicy",
+    name: "Jobicy",
+    type: "jobicy",
+    permissionRef: "API publik gratis Jobicy dengan kredit dan tautan ke lowongan asal. https://jobi.cy/apidocs",
+    isEnabled: !offline,
+  },
   {
     id: "jooble",
     name: "Jooble",
@@ -35,8 +53,9 @@ const SOURCES: NewSource[] = [
     id: "careerjet",
     name: "Careerjet",
     type: "careerjet",
-    permissionRef: env.CAREERJET_API_KEY ? "Kunci API resmi Careerjet, https://www.careerjet.com/partners/api" : null,
-    isEnabled: Boolean(env.CAREERJET_API_KEY),
+    // Syaratnya melarang menyimpan lowongan ke database sendiri dan mewajibkan IP tetap, jadi perlu izin tertulis dulu.
+    permissionRef: null,
+    isEnabled: false,
   },
   // Belum ada perjanjian, jadi tetap nonaktif dan tidak pernah ditarik.
   ...["Glints", "JobStreet", "Dealls"].map((name) => ({

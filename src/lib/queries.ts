@@ -22,6 +22,7 @@ export type JobView = {
   jobType: Job["jobType"];
   salaryMin: number | null;
   salaryMax: number | null;
+  salaryNote: string | null;
   minExperience: number | null;
   minEducation: Job["minEducation"];
   isSnippet: boolean;
@@ -53,6 +54,7 @@ const toJobView = (job: Job, sourceName: string): JobView => ({
   jobType: job.jobType,
   salaryMin: job.salaryMin,
   salaryMax: job.salaryMax,
+  salaryNote: job.salaryNote,
   minExperience: job.minExperience,
   minEducation: job.minEducation,
   isSnippet: job.isSnippet,

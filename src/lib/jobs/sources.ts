@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { schema } from "../db/client";
 import { env } from "../env";
+import { fetchHimalayas, fetchJobicy } from "./remote";
+import { getJson } from "./request";
 import type { RawJob } from "./types";
 
 type Source = typeof schema.jobSources.$inferSelect;
@@ -10,14 +12,6 @@ export type SearchQuery = { keywords: string; location: string };
 export type Trigger = { ip: string; userAgent: string };
 
 export type FetchContext = { queries: SearchQuery[]; trigger: Trigger | null };
-
-const REQUEST_TIMEOUT = 20_000;
-
-async function getJson<T extends z.ZodType>(schema: T, url: string, init?: RequestInit): Promise<z.output<T>> {
-  const response = await fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(REQUEST_TIMEOUT) });
-  if (!response.ok) throw new Error(`${new URL(url).host} menjawab ${response.status}`);
-  return schema.parse(await response.json());
-}
 
 // --- Jooble --------------------------------------------------------------------
 
@@ -222,6 +216,10 @@ async function fetchFeed(source: Source): Promise<RawJob[]> {
 /** Sumber yang bisa ditarik. Glints, JobStreet, dan Dealls tidak punya pengambil: tidak ada scraping. */
 export async function fetchFromSource(source: Source, context: FetchContext): Promise<RawJob[]> {
   switch (source.type) {
+    case "himalayas":
+      return fetchHimalayas(context.queries.map((q) => q.keywords), context.trigger === null);
+    case "jobicy":
+      return fetchJobicy();
     case "jooble":
       return fetchJooble(context);
     case "careerjet":
@@ -233,4 +231,6 @@ export async function fetchFromSource(source: Source, context: FetchContext): Pr
   }
 }
 
-export const isScheduled = (type: Source["type"]) => type === "jooble" || type === "feed";
+/** Sumber yang ditarik berkala. Careerjet hanya dipicu pengguna. */
+export const SCHEDULED_TYPES = ["himalayas", "jobicy", "jooble", "feed"] as const satisfies Source["type"][];
+export const isScheduled = (type: Source["type"]) => (SCHEDULED_TYPES as readonly string[]).includes(type);

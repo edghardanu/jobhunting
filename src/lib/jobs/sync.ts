@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { embed } from "../ai/embed";
 import { db, schema } from "../db/client";
 import { createId } from "../ids";
@@ -72,6 +72,7 @@ export async function upsertJobs(sourceId: string, raws: RawJob[], ownerUserId: 
           jobType: sql`excluded.job_type`,
           salaryMin: sql`excluded.salary_min`,
           salaryMax: sql`excluded.salary_max`,
+          salaryNote: sql`excluded.salary_note`,
           minExperience: sql`excluded.min_experience`,
           minEducation: sql`excluded.min_education`,
           description: sql`excluded.description`,
@@ -96,9 +97,17 @@ export async function upsertJobs(sourceId: string, raws: RawJob[], ownerUserId: 
   return ids;
 }
 
+/** Untuk sumber yang selalu mengirim daftar lengkap: yang hilang sudah berakhir. Bila muncul lagi, tanggalnya ikut pulih. */
+async function expireMissing(sourceId: string, ids: string[]) {
+  const t = schema.jobs;
+  const now = new Date();
+  await db.update(t).set({ expiresAt: now }).where(and(eq(t.sourceId, sourceId), gt(t.expiresAt, now), notInArray(t.id, ids)));
+}
+
 async function runSource(source: Source, queries: SearchQuery[], trigger: Trigger | null) {
   const raws = await fetchFromSource(source, { queries, trigger });
   const ids = await upsertJobs(source.id, raws);
+  if (source.type === "jobicy" && ids.length) await expireMissing(source.id, ids);
   await db
     .update(schema.jobSources)
     .set({ lastSyncAt: new Date(), lastError: null, lastCount: ids.length })
@@ -111,7 +120,7 @@ export async function syncSource(sourceId: string) {
   const source = await db.query.jobSources.findFirst({ where: eq(schema.jobSources.id, sourceId) });
   if (!source?.isEnabled) return;
   try {
-    const queries = source.type === "jooble" ? await demandQueries() : [];
+    const queries = source.type === "jooble" || source.type === "himalayas" ? await demandQueries() : [];
     await runSource(source, queries, null);
     await enqueueMatchAll();
   } catch (error) {
@@ -127,13 +136,15 @@ export async function syncSource(sourceId: string) {
 export async function refreshForUser(userId: string, trigger: Trigger) {
   const prefs = await db.query.preferences.findFirst({ where: eq(schema.preferences.userId, userId) });
   const sources = await db.query.jobSources.findMany({
-    where: and(eq(schema.jobSources.isEnabled, true), inArray(schema.jobSources.type, ["jooble", "careerjet"])),
+    where: and(eq(schema.jobSources.isEnabled, true), inArray(schema.jobSources.type, ["himalayas", "jooble", "careerjet"])),
   });
   if (!prefs) return 0;
   let total = 0;
   for (const source of sources) {
     try {
-      total += await runSource(source, queriesFor(prefs).slice(0, 3), trigger);
+      // Kuota Jooble dan Careerjet dihitung per pencarian. Himalayas hanya mencari per posisi.
+      const queries = queriesFor(prefs);
+      total += await runSource(source, source.type === "himalayas" ? queries : queries.slice(0, 3), trigger);
     } catch (error) {
       await reportError("sumber.perbarui", error, source.name);
     }
@@ -143,3 +154,21 @@ export async function refreshForUser(userId: string, trigger: Trigger) {
 
 /** Lowongan berubah: semua pengguna dicocokkan ulang secara bertahap. */
 export const enqueueMatchAll = () => enqueue("cocokkan_semua", { since: String(Date.now()) });
+
+/** Syarat API sumber: lowongan yang kedaluwarsa dihapus. Yang pernah dilamar tetap ada sebagai riwayat pengguna. */
+export async function removeExpiredJobs(now: Date) {
+  const j = schema.jobs;
+  const rows = await db
+    .select({ id: j.id })
+    .from(j)
+    .innerJoin(schema.jobSources, eq(schema.jobSources.id, j.sourceId))
+    .leftJoin(schema.applications, eq(schema.applications.jobId, j.id))
+    .where(and(inArray(schema.jobSources.type, ["himalayas", "jobicy", "jooble"]), lte(j.expiresAt, now), isNull(schema.applications.id)))
+    .limit(500);
+  if (!rows.length) return;
+  const ids = rows.map((r) => r.id);
+  // Dihapus satu per satu supaya tidak bergantung pada pengaturan foreign key di server.
+  await db.delete(schema.matches).where(inArray(schema.matches.jobId, ids));
+  await db.delete(schema.jobReports).where(inArray(schema.jobReports.jobId, ids));
+  await db.delete(j).where(inArray(j.id, ids));
+}
