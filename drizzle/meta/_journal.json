@@ -15,6 +15,13 @@
       "when": 1797433563292,
       "tag": "0001_pencocokan_massal",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797436676200,
+      "tag": "0002_berkas_cv",
+      "breakpoints": true
     }
   ]
 }

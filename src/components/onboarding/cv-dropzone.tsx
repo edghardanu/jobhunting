@@ -6,6 +6,7 @@ import { FieldError } from "@/components/ui/field";
 import { api, ApiError, messageOf } from "@/lib/api";
 import { checkCvFile, takePendingCv } from "@/lib/cv/client-file";
 import { formatBytes } from "@/lib/format";
+import type { UploadTarget } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
 type Phase =
@@ -28,20 +29,29 @@ type Props = {
   className?: string;
 };
 
-function put(url: string, headers: Record<string, string>, file: File, signal: AbortSignal, onProgress: (v: number) => void) {
+function put(url: string, headers: Record<string, string>, body: Blob, signal: AbortSignal, onProgress: (sent: number) => void) {
   // fetch belum melaporkan kemajuan unggah, jadi memakai XHR.
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", url);
     for (const [key, value] of Object.entries(headers)) xhr.setRequestHeader(key, value);
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.upload.onprogress = (e) => onProgress(Math.min(e.loaded, body.size));
     const failed = () => reject(new ApiError(xhr.status, "unggah_gagal", "Unggahan terputus. Periksa koneksi lalu coba lagi."));
     xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : failed());
     xhr.onerror = failed;
     xhr.onabort = () => reject(new DOMException("dibatalkan", "AbortError"));
     signal.addEventListener("abort", () => xhr.abort());
-    xhr.send(file);
+    xhr.send(body);
   });
+}
+
+/** Mengirim berkas utuh, atau per potongan bila tempat penyimpanannya meminta begitu. */
+async function upload({ url, headers, partBytes = Infinity }: UploadTarget, file: File, signal: AbortSignal, onProgress: (percent: number) => void) {
+  for (let part = 0, start = 0; start < file.size; part++, start += partBytes) {
+    const body = file.slice(start, Math.min(start + partBytes, file.size));
+    const target = partBytes === Infinity ? url : `${url}&part=${part}`;
+    await put(target, headers, body, signal, (sent) => onProgress(Math.round(((start + sent) / file.size) * 100)));
+  }
 }
 
 /** Area unggah CV dengan tujuh keadaan dari DESIGN 4.4. */
@@ -73,13 +83,13 @@ export function CvDropzone({ onPick, onRead, readingId, resumePending = false, c
       abort.current = controller;
       setPhase({ name: "unggah", file: file.name, size: file.size, progress: 0 });
       try {
-        const { resumeId, upload } = await api<{ resumeId: string; upload: { url: string; headers: Record<string, string> } }>(
+        const { resumeId, upload: target } = await api<{ resumeId: string; upload: UploadTarget }>(
           "/api/resumes/upload-url",
           "POST",
           { fileName: file.name, sizeBytes: file.size, mimeType: "application/pdf" },
           controller.signal,
         );
-        await put(upload.url, upload.headers, file, controller.signal, (progress) =>
+        await upload(target, file, controller.signal, (progress) =>
           setPhase((p) => (p.name === "unggah" ? { ...p, progress } : p)),
         );
         await api("/api/resumes/complete", "POST", { resumeId }, controller.signal);

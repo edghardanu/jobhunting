@@ -1,8 +1,9 @@
-import { features, localMode } from "../env";
-import { localStorage } from "./local";
+import { features } from "../env";
+import { databaseStorage } from "./database";
 import { s3Storage } from "./s3";
 
-export type UploadTarget = { url: string; headers: Record<string, string> };
+/** Dengan `partBytes`, berkas dikirim per potongan ke `url` ditambah parameter `part`. */
+export type UploadTarget = { url: string; headers: Record<string, string>; partBytes?: number };
 
 export interface Storage {
   /** URL bertanda tangan berumur pendek, terikat pada ukuran dan tipe berkas. */
@@ -17,8 +18,4 @@ export const UPLOAD_TTL_SECONDS = 10 * 60;
 export const DOWNLOAD_TTL_SECONDS = 2 * 60;
 export const PDF_MIME = "application/pdf";
 
-export function storage(): Storage {
-  if (features.objectStorage) return s3Storage;
-  if (localMode) return localStorage;
-  throw new Error("Penyimpanan berkas belum dikonfigurasi (S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY).");
-}
+export const storage = (): Storage => (features.objectStorage ? s3Storage : databaseStorage);

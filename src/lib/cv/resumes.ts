@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, count, desc, eq, isNull, lt, ne } from "drizzle-orm";
 import { MAX_CV_BYTES } from "../constants/options";
 import { db, schema } from "../db/client";
 import { withTx } from "../db/tx";
@@ -7,6 +7,7 @@ import { createId, sha256 } from "../ids";
 import { reportError } from "../log";
 import { enqueue } from "../queue/queue";
 import { storage } from "../storage";
+import { DAY } from "../time";
 import { highestEducation, totalExperienceYears } from "./derive";
 import { parseCv } from "./parse";
 import { PDF_MESSAGE } from "./messages";
@@ -20,7 +21,8 @@ const r = schema.resumes;
 export async function createUpload(userId: string, fileName: string, sizeBytes: number) {
   if (sizeBytes > MAX_CV_BYTES) throw new AppError(413, "terlalu_besar", PDF_MESSAGE.terlalu_besar);
   // Unggahan yang tidak pernah selesai tidak memenuhi kuota versi CV.
-  await db.delete(r).where(and(eq(r.userId, userId), eq(r.parseStatus, "menunggu_unggah")));
+  const unfinished = await db.select({ id: r.id, key: r.storageKey }).from(r).where(and(eq(r.userId, userId), eq(r.parseStatus, "menunggu_unggah")));
+  for (const { id, key } of unfinished) await discard(id, key);
   const [{ total }] = await db.select({ total: count() }).from(r).where(and(eq(r.userId, userId), isNull(r.archivedAt)));
   if (total >= MAX_RESUMES) {
     throw new AppError(409, "terlalu_banyak_cv", `Maksimal ${MAX_RESUMES} versi CV. Hapus yang lama lalu unggah lagi.`);
@@ -37,9 +39,22 @@ export async function createUpload(userId: string, fileName: string, sizeBytes: 
   return { resumeId: id, upload: await storage().createUploadUrl(storageKey, sizeBytes) };
 }
 
+// Barisnya dihapus lebih dulu supaya potongan yang masih dikirim langsung ditolak.
 async function discard(id: string, key: string) {
-  await storage().remove(key);
   await db.delete(r).where(eq(r.id, id));
+  await storage()
+    .remove(key)
+    .catch(() => enqueue("hapus_berkas", { key }, { dedupeKey: `hapus:${key}` }));
+}
+
+/** Unggahan yang ditinggalkan lebih dari sehari dibersihkan bersama potongan berkasnya. */
+export async function discardAbandonedUploads(now: Date) {
+  const rows = await db
+    .select({ id: r.id, key: r.storageKey })
+    .from(r)
+    .where(and(eq(r.parseStatus, "menunggu_unggah"), lt(r.createdAt, new Date(now.getTime() - DAY))))
+    .limit(100);
+  for (const { id, key } of rows) await discard(id, key);
 }
 
 /** Validasi di server setelah unggah (F-10, F-11), lalu pembacaan isi lewat antrean. */
@@ -49,11 +64,11 @@ export async function completeUpload(userId: string, resumeId: string) {
   if (resume.parseStatus !== "menunggu_unggah") return resume;
 
   const size = await storage().size(resume.storageKey);
-  if (size === null) throw new AppError(409, "belum_terunggah", "Berkas belum terunggah. Coba unggah lagi.");
-  if (size > MAX_CV_BYTES) {
+  if (size !== null && size > MAX_CV_BYTES) {
     await discard(resume.id, resume.storageKey);
     throw new AppError(413, "terlalu_besar", PDF_MESSAGE.terlalu_besar);
   }
+  if (size !== resume.sizeBytes) throw new AppError(409, "belum_terunggah", "Berkas belum terunggah seluruhnya. Coba unggah lagi.");
   const bytes = await storage().read(resume.storageKey);
   try {
     await readPdf(bytes);

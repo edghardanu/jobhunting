@@ -1,9 +1,11 @@
 import { sql } from "drizzle-orm";
 import {
+  blob,
   check,
   customType,
   index,
   integer,
+  primaryKey,
   real,
   sqliteTable,
   text,
@@ -151,6 +153,19 @@ export const resumes = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("resumes_user_idx").on(t.userId, t.createdAt)],
+);
+
+/** Isi CV yang terenkripsi, dipecah per potongan. Hanya dibaca lewat lib/storage/database.ts. */
+export const fileParts = sqliteTable(
+  "file_parts",
+  {
+    key: text("key").notNull(),
+    part: integer("part").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    data: blob("data", { mode: "buffer" }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.part] })],
 );
 
 export const profiles = sqliteTable("profiles", {

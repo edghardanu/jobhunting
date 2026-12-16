@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
 export const SAMPLE_CV = [
@@ -25,10 +26,12 @@ export const SAMPLE_CV = [
   "JavaScript, TypeScript, React, Next.js, HTML, CSS, Git, Figma",
 ];
 
-export async function makePdf(lines: string[] = SAMPLE_CV) {
+/** `padding` menambah data acak di dalam PDF, untuk menguji berkas besar. */
+export async function makePdf(lines: string[] = SAMPLE_CV, padding = 0) {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const page = doc.addPage([595, 842]);
   lines.forEach((line, i) => page.drawText(line, { x: 50, y: 790 - i * 18, size: 11, font }));
+  if (padding) doc.context.register(doc.context.stream(randomBytes(padding)));
   return Buffer.from(await doc.save());
 }

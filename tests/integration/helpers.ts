@@ -5,10 +5,16 @@ import { createId, sha256 } from "@/lib/ids";
 import { upsertJobs } from "@/lib/jobs/sync";
 import type { RawJob } from "@/lib/jobs/types";
 import { runQueue } from "@/lib/queue/queue";
-import { writeLocalFile } from "@/lib/storage/local";
+import { PART_BYTES, writePart } from "@/lib/storage/database";
 import { makePdf } from "../fixtures";
 
 export const prepareDatabase = () => migrate(db, { migrationsFolder: "./drizzle" });
+
+export async function storeFile(key: string, data: Buffer) {
+  for (let part = 0; part * PART_BYTES < data.byteLength; part++) {
+    await writePart(key, part, data.subarray(part * PART_BYTES, (part + 1) * PART_BYTES));
+  }
+}
 
 type Overrides = {
   preferences?: Partial<typeof schema.preferences.$inferInsert>;
@@ -29,7 +35,7 @@ export async function makeUser(overrides: Overrides = {}) {
   const pdf = await makePdf();
   const resumeId = createId();
   const storageKey = `cv/${userId}/${resumeId}.pdf`;
-  await writeLocalFile(storageKey, pdf);
+  await storeFile(storageKey, pdf);
   await db.insert(schema.resumes).values({
     id: resumeId,
     userId,
