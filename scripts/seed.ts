@@ -1,0 +1,91 @@
+import { eq } from "drizzle-orm";
+import { db, libsql, schema } from "../src/lib/db/client";
+import { env, localMode } from "../src/lib/env";
+import { enqueueMatchAll, upsertJobs } from "../src/lib/jobs/sync";
+import type { RawJob } from "../src/lib/jobs/types";
+import { DAY } from "../src/lib/time";
+import { DEMO_JOBS } from "./demo-jobs";
+
+type NewSource = typeof schema.jobSources.$inferInsert;
+
+/** Sumber bawaan. Yang aktif wajib punya catatan izin, basis data menolak selain itu. */
+const SOURCES: NewSource[] = [
+  {
+    id: "manual",
+    name: "Input admin",
+    type: "manual",
+    permissionRef: "Lowongan diperiksa admin sebelum tayang, berdasarkan izin perusahaan",
+    isEnabled: true,
+  },
+  {
+    id: "tautan",
+    name: "Tautan pengguna",
+    type: "tautan_pengguna",
+    permissionRef: "Dikirim sendiri oleh pengguna dan hanya terlihat oleh pengirimnya",
+    isEnabled: true,
+  },
+  {
+    id: "jooble",
+    name: "Jooble",
+    type: "jooble",
+    permissionRef: env.JOOBLE_API_KEY ? "Kunci API resmi Jooble, https://jooble.org/api/about" : null,
+    isEnabled: Boolean(env.JOOBLE_API_KEY),
+  },
+  {
+    id: "careerjet",
+    name: "Careerjet",
+    type: "careerjet",
+    permissionRef: env.CAREERJET_API_KEY ? "Kunci API resmi Careerjet, https://www.careerjet.com/partners/api" : null,
+    isEnabled: Boolean(env.CAREERJET_API_KEY),
+  },
+  // Belum ada perjanjian, jadi tetap nonaktif dan tidak pernah ditarik.
+  ...["Glints", "JobStreet", "Dealls"].map((name) => ({
+    id: name.toLowerCase(),
+    name,
+    type: "kemitraan" as const,
+    permissionRef: null,
+    isEnabled: false,
+  })),
+];
+
+const isLocalFile = env.TURSO_DATABASE_URL.startsWith("file:");
+/** Lowongan fiktif hanya untuk berkas lokal. Database lain harus memintanya dengan --contoh. */
+const wantsDemo = localMode && (isLocalFile || process.argv.includes("--contoh"));
+
+async function main() {
+  console.log(`Database: ${env.TURSO_DATABASE_URL}`);
+  for (const source of SOURCES) {
+    const current = await db.query.jobSources.findFirst({ where: eq(schema.jobSources.id, source.id) });
+    if (!current) await db.insert(schema.jobSources).values(source);
+    // Kunci API yang baru diisi mengaktifkan sumber yang belum pernah diberi izin.
+    else if (source.isEnabled && !current.isEnabled && !current.permissionRef) {
+      await db.update(schema.jobSources).set({ permissionRef: source.permissionRef, isEnabled: true }).where(eq(schema.jobSources.id, source.id));
+    }
+  }
+  console.log(`Sumber lowongan siap: ${SOURCES.filter((s) => s.isEnabled).map((s) => s.name).join(", ")}`);
+
+  if (wantsDemo) {
+    await db
+      .insert(schema.jobSources)
+      .values({ id: "contoh", name: "Data contoh", type: "manual", permissionRef: "Lowongan fiktif untuk mode lokal", isEnabled: true })
+      .onConflictDoNothing();
+    const now = Date.now();
+    const raws: RawJob[] = DEMO_JOBS.map(({ daysAgo, openDays, ...job }) => ({
+      ...job,
+      postedAt: new Date(now - daysAgo * DAY),
+      expiresAt: new Date(now + openDays * DAY),
+    }));
+    const ids = await upsertJobs("contoh", raws);
+    await enqueueMatchAll();
+    console.log(`Lowongan contoh: ${ids.length}. Semua perusahaannya fiktif.`);
+  }
+  if (localMode && !wantsDemo) {
+    console.log("Lowongan contoh dilewati karena database ini bukan berkas lokal. Untuk menambahkannya: npm run db:seed -- --contoh");
+  }
+  libsql.close();
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
